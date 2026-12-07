@@ -35,7 +35,7 @@ const useVectorSpacesStore = create((set) => ({
   reset: () => set({ vectors: { v1: [3, 1], v2: [1, 2], v3: [0, 0] }, c1: 1, c2: 1, showV3: false, currentStep: 0, showGame: false }),
 }));
 
-const steps = [
+const buildSteps = ({ vectors, c1, c2 }) => [
   {
     title: 'What is a Linear Combination?',
     concept: `A LINEAR COMBINATION of vectors v₁ and v₂ means:
@@ -81,6 +81,7 @@ export default function VectorSpacesModule() {
   const v3 = vectors.v3;
 
   const resultVector = useMemo(() => add(scalarMultiply(c1, v1), scalarMultiply(c2, v2)), [v1, v2, c1, c2]);
+  const steps = buildSteps({ vectors, c1, c2 });
   const isLinearlyIndependent = useMemo(() => Math.abs(v1[0] * v2[1] - v1[1] * v2[0]) > 0.1, [v1, v2]);
 
   return (

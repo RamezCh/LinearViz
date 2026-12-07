@@ -16,7 +16,7 @@ const COLORS = {
   purple: 'oklch(50% 0.12 270)',
 };
 
-const steps = [
+const buildSteps = ({ subspaceW, vectorB }) => [
   {
     title: 'What is a Subspace W?',
     concept: `A SUBSPACE W is a line through the origin (0,0) in R².
@@ -86,6 +86,7 @@ export default function OrthogonalityModule() {
   const [subspaceW, setSubspaceW] = useState([1, 0.7]);
 
   const projection = useMemo(() => projectOnto(vectorB, subspaceW), [vectorB, subspaceW]);
+  const steps = buildSteps({ subspaceW, vectorB });
   const orthogonalComponent = useMemo(() => [vectorB[0] - projection[0], vectorB[1] - projection[1]], [vectorB, projection]);
 
   const gsSteps = useMemo(() => {

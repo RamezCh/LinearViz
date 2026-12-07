@@ -10,7 +10,7 @@ import { InlineText } from '../../components/UI/Math';
 const ACCENT = 'var(--color-accent)';
 const ACCENT_RGB = '75,160,195';
 
-const steps = [
+const buildSteps = ({ svdMatrix }) => [
   {
     title: 'Every Matrix = 3 Simple Steps',
     concept: `SVD reveals that ANY matrix A can be broken into 3 simple operations:
@@ -84,8 +84,9 @@ export default function SVDModule() {
   const [svdMatrix] = useState(() => {
     const A = [[3, 1], [2, 2]];
     const result = svd2x2(A);
-    return { U: result.U, S: result.S, V: result.Vt, fullA: A };
+    return { U: result.U, S: result.sigma, V: result.V, fullA: A };
   });
+  const steps = buildSteps({ svdMatrix });
 
   useEffect(() => {
     if (!canvasRef.current || activeTab !== 'decomposition') return;

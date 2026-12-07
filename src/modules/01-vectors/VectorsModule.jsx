@@ -949,7 +949,7 @@ export default function VectorsModule() {
                     <div
                       key={vec.id}
                       onClick={() => setSelectedId(vec.id)}
-                      className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer transition-all duration-100"
+                      className="group flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer transition-all duration-100"
                       style={{
                         backgroundColor: isSelected ? 'rgba(75,160,195,0.15)' : isInSum ? 'rgba(88,0,150,0.08)' : 'transparent',
                         borderWidth: isInSum ? '1.5px' : '0',
@@ -998,7 +998,7 @@ export default function VectorsModule() {
                           className="p-0.5 rounded transition-colors flex-shrink-0 opacity-0 group-hover:opacity-100"
                           style={{ color: 'oklch(52% 0.140 25)' }}
                           onMouseEnter={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = 'rgba(175,90,65,0.08)'; }}
-                          onMouseLeave={e => { e.currentTarget.style.opacity = isSelected ? '0.6' : '0'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          onMouseLeave={e => { e.currentTarget.style.opacity = ''; e.currentTarget.style.backgroundColor = 'transparent'; }}
                           title="Delete"
                         >
                           <X className="w-3 h-3" />

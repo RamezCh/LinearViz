@@ -22,13 +22,13 @@ const itemVariants = {
 };
 
 const bridgeData = {
-  '1-2': { concept: 'Vectors as building blocks', connection: 'Matrices are containers for vectors', keyInsight: 'Individual arrows → collections of arrows' },
-  '2-3': { concept: 'Transformation area scaling', connection: 'Determinants measure area change', keyInsight: 'Matrix operations → geometric effect' },
-  '3-4': { concept: 'Invertibility and area', connection: 'Non-zero det means reversible', keyInsight: 'Area ≠ 0 → invertible' },
-  '4-5': { concept: 'Special preserved directions', connection: 'Eigenvectors survive transformations', keyInsight: 'Av = λv' },
-  '5-6': { concept: 'Eigen-decomposition view', connection: 'Understand any transformation via eigenvalues', keyInsight: 'Every transform has characteristic directions' },
-  '6-7': { concept: 'Perpendicular dropping', connection: 'Projections find closest points', keyInsight: 'Shadow onto a line' },
-  '7-8': { concept: 'Orthogonalization via projections', connection: 'Subtract projections to orthogonalize', keyInsight: 'Subtract components = make orthogonal' },
+  '1-2': { concept: 'Basis vectors î and ĵ', connection: 'A matrix records where î and ĵ land', keyInsight: 'Move two arrows → move the whole plane' },
+  '2-3': { concept: 'Two moves in a row', connection: 'Matrix multiplication chains transformations', keyInsight: 'AB = apply B first, then A' },
+  '3-4': { concept: 'How much area changes', connection: 'The determinant measures the area scale of a matrix', keyInsight: '|det| = area scale factor' },
+  '4-5': { concept: 'Reversible transformations', connection: 'A non-zero determinant means exactly one solution', keyInsight: 'det ≠ 0 → x = A⁻¹b' },
+  '5-6': { concept: 'Which targets can we reach?', connection: 'Ax = b is solvable when b is in the span of the columns', keyInsight: 'Solvable ↔ b is in the span' },
+  '6-7': { concept: 'Directions that stay put', connection: 'Some vectors stay on their own line when transformed', keyInsight: 'Av = λv' },
+  '7-8': { concept: 'Perpendicular directions', connection: 'Projections drop a perpendicular to find the closest point', keyInsight: 'Shadow onto a line' },
   '8-9': { concept: 'Orthogonal bases power', connection: 'SVD uses orthogonal bases on both sides', keyInsight: 'A = UΣVᵀ' },
 };
 

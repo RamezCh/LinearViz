@@ -67,7 +67,7 @@ const notationCategories = [
 
 const moduleMap = {
   'Vectors': '01',
-  'Matrices': '02',
+  'Matrices': '03',
   'Transformations': '02',
   'Determinants': '04',
   'Systems': '05',

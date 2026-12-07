@@ -104,6 +104,7 @@ export default function TransformationsModule() {
     const m = matrix;
     const absDet = Math.abs(det2x2(m));
     if (absDet < 1e-10) return 'Singular';
+    if (Math.abs(m[0][0] - 1) < 1e-10 && Math.abs(m[1][1] - 1) < 1e-10 && Math.abs(m[0][1]) < 1e-10 && Math.abs(m[1][0]) < 1e-10) return 'Identity (no change)';
     if (Math.abs(m[0][1] + m[1][0]) < 1e-10 && Math.abs(m[0][1] - m[1][0]) < 1e-10 && Math.abs(m[0][0] - m[1][1]) < 1e-10 && Math.abs(Math.abs(m[0][0]) - 1) < 1e-10) return 'Rotation';
     if (Math.abs(m[0][1]) < 1e-10 && Math.abs(m[1][0]) < 1e-10) return 'Stretch';
     if (Math.abs(m[0][0] - 1) < 1e-10 && Math.abs(m[1][1] - 1) < 1e-10 && (Math.abs(m[0][1]) > 1e-10 || Math.abs(m[1][0]) > 1e-10)) return 'Shear';
@@ -174,11 +175,10 @@ export default function TransformationsModule() {
     setAnimationPhase(1);
     setAnimationProgress(0);
     
-    const startMatrix = composeOrder === 'AB' ? matrix : matrixB;
-    const endMatrix = composedMatrix;
-    
+    // Two stages: identity -> first-applied matrix -> product.
+    // In A x B, B acts on the vector first, so B is the first stage.
     const startTime = performance.now();
-    const duration = 1500;
+    const duration = 2400;
     
     const animate = (now) => {
       const elapsed = now - startTime;
@@ -197,7 +197,7 @@ export default function TransformationsModule() {
     };
     
     requestAnimationFrame(animate);
-  }, [composeOrder, matrix, matrixB, composedMatrix]);
+  }, []);
 
   const applyPreset = useCallback((preset) => {
     setSelectedPreset(preset);
@@ -471,15 +471,17 @@ export default function TransformationsModule() {
                 let showOverlay = false;
                 
                 if (animationPhase === 1) {
-                  const startM = composeOrder === 'AB' ? matrix : matrixB;
-                  const endM = composedMatrix;
-                  const t = animationProgress;
+                  const firstM = composeOrder === 'AB' ? matrixB : matrix;
+                  const inStageOne = animationProgress < 0.5;
+                  const startM = inStageOne ? [[1, 0], [0, 1]] : firstM;
+                  const endM = inStageOne ? firstM : composedMatrix;
+                  const t = inStageOne ? animationProgress * 2 : (animationProgress - 0.5) * 2;
                   const easeT = t * t * (3 - 2 * t);
                   displayMatrix = [
                     [startM[0][0] + (endM[0][0] - startM[0][0]) * easeT, startM[0][1] + (endM[0][1] - startM[0][1]) * easeT],
                     [startM[1][0] + (endM[1][0] - startM[1][0]) * easeT, startM[1][1] + (endM[1][1] - startM[1][1]) * easeT],
                   ];
-                  showOverlay = true;
+                  showOverlay = !inStageOne;
                 }
                 
                 return (
@@ -494,7 +496,7 @@ export default function TransformationsModule() {
                     onZoomChange={handleZoomChange}
                     onDragEntry={handleDragEntry}
                     interactive={!showCompose && animationPhase === 0}
-                    overlayMatrix={showOverlay ? (composeOrder === 'AB' ? matrix : matrixB) : 0}
+                    overlayMatrix={showOverlay ? (composeOrder === 'AB' ? matrixB : matrix) : 0}
                     overlayOpacity={showOverlay ? 0.4 : 0}
                   />
                 );
@@ -588,16 +590,23 @@ export default function TransformationsModule() {
                     {/* Step Animation Indicator */}
                     <div className="flex items-center gap-2 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <div className={`px-2 py-0.5 rounded-full font-semibold transition-all ${composeAnimStep >= 1 ? 'ring-2 ring-offset-1' : ''} ${animationPhase === 1 ? 'animate-pulse' : ''}`}
+                        <div className={`px-2 py-0.5 rounded-full font-semibold transition-all ${animationPhase === 1 && animationProgress < 0.5 ? 'ring-2 ring-offset-1 animate-pulse' : ''}`}
                           style={{ backgroundColor: 'rgba(139,92,246,0.2)', color: '#8B5CF6', ringColor: '#8B5CF6' }}>
-                          {composeOrder === 'AB' ? 'A' : 'B'}
+                          1. {composeOrder === 'AB' ? 'B' : 'A'} first
                         </div>
                         <svg className="w-3 h-3" style={{ color: 'var(--color-muted)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                         </svg>
-                        <div className={`px-2 py-0.5 rounded-full font-semibold transition-all ${composeAnimStep >= 2 ? 'ring-2 ring-offset-1' : ''}`}
-                          style={{ backgroundColor: 'rgba(126,211,33,0.2)', color: '#7ED321', ringColor: '#7ED321' }}>
-                          AB
+                        <div className={`px-2 py-0.5 rounded-full font-semibold transition-all ${animationPhase === 1 && animationProgress >= 0.5 ? 'ring-2 ring-offset-1 animate-pulse' : ''}`}
+                          style={{ backgroundColor: 'rgba(245,158,11,0.2)', color: '#B45309', ringColor: '#F59E0B' }}>
+                          2. then {composeOrder === 'AB' ? 'A' : 'B'}
+                        </div>
+                        <svg className="w-3 h-3" style={{ color: 'var(--color-muted)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                        <div className={`px-2 py-0.5 rounded-full font-semibold transition-all ${animationPhase === 2 ? 'ring-2 ring-offset-1' : ''}`}
+                          style={{ backgroundColor: 'rgba(126,211,33,0.2)', color: '#4D7C0F', ringColor: '#7ED321' }}>
+                          = {composeOrder}
                         </div>
                       </div>
                     </div>
@@ -609,13 +618,15 @@ export default function TransformationsModule() {
 
                 {/* Matrices */}
                 <div className="flex items-center justify-center gap-2 text-base font-bold" style={{ color: 'var(--color-muted)', fontFamily: 'var(--font-mono)' }}>
-                  <div className={`px-2 py-1 rounded-lg transition-all duration-300 ${animationPhase === 1 ? 'ring-2 ring-offset-1 ring-purple-500 bg-purple-500/10 scale-110' : ''}`}>
+                  <div className={`px-2 py-1 rounded-lg transition-all duration-300 ${animationPhase === 1 && animationProgress >= 0.5 ? 'ring-2 ring-offset-1 ring-amber-500 bg-amber-500/10 scale-110' : ''}`}>
                     <Matrix matrix={composeOrder === 'AB' ? matrix : matrixB} name={composeOrder === 'AB' ? 'A' : 'B'} />
                   </div>
                   <span className="mx-1 text-lg" style={{ color: 'var(--color-muted)' }}>×</span>
-                  <Matrix matrix={composeOrder === 'AB' ? matrixB : matrix} name={composeOrder === 'AB' ? 'B' : 'A'} />
+                  <div className={`px-2 py-1 rounded-lg transition-all duration-300 ${animationPhase === 1 && animationProgress < 0.5 ? 'ring-2 ring-offset-1 ring-purple-500 bg-purple-500/10 scale-110' : ''}`}>
+                    <Matrix matrix={composeOrder === 'AB' ? matrixB : matrix} name={composeOrder === 'AB' ? 'B' : 'A'} />
+                  </div>
                   <span className="mx-2 text-lg" style={{ color: 'var(--color-muted)' }}>=</span>
-                  <Matrix matrix={composedMatrix} name="AB" />
+                  <Matrix matrix={composedMatrix} name={composeOrder} />
                 </div>
 
                 {/* B Inputs */}

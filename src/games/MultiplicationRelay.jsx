@@ -216,7 +216,7 @@ export default function MultiplicationRelay({ onComplete, rounds = 5 }) {
                 fontFamily: 'var(--font-mono)',
                 color: 'var(--color-accent)',
                 backgroundColor: 'var(--color-paper-2)',
-                borderColor: userAnswer[i][j] !== null ? ACCENT_COLOR : 'transparent'
+                borderColor: userAnswer[i][j] !== null ? 'var(--color-accent)' : 'transparent'
               }}
             />
             {showHint && (

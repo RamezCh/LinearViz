@@ -1,4 +1,8 @@
 export function add(A, B) {
+  if (!Array.isArray(A[0])) {
+    if (A.length !== B.length) throw new Error("Vector lengths must match");
+    return A.map((val, i) => val + B[i]);
+  }
   if (A.length !== B.length || A[0].length !== B[0].length) {
     throw new Error("Matrix dimensions must match for addition");
   }
@@ -6,6 +10,10 @@ export function add(A, B) {
 }
 
 export function subtract(A, B) {
+  if (!Array.isArray(A[0])) {
+    if (A.length !== B.length) throw new Error("Vector lengths must match");
+    return A.map((val, i) => val - B[i]);
+  }
   if (A.length !== B.length || A[0].length !== B[0].length) {
     throw new Error("Matrix dimensions must match for subtraction");
   }

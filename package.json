@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run check && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check": "eslint --config eslint.crash.config.js src"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

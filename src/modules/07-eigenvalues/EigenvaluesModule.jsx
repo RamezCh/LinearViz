@@ -12,7 +12,7 @@ function applyTransformation(v, A) {
   return [A[0][0] * v[0] + A[0][1] * v[1], A[1][0] * v[0] + A[1][1] * v[1]];
 }
 
-const steps = [
+const buildSteps = ({ trace, determinant, eigenvalues }) => [
   {
     title: 'What are Eigenvalues?',
     concept: `An EIGENVALUE $\\lambda$ and its EIGENVECTOR $\\mathbf{v}$ have a special relationship:
@@ -105,6 +105,7 @@ export default function EigenvaluesModule() {
       return null;
     }
   }, [matrixA]);
+  const steps = buildSteps({ trace, determinant, eigenvalues });
 
   const eigenvecs = useMemo(() => {
     if (!eigenvalues) return [];

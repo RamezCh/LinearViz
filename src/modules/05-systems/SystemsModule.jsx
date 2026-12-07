@@ -50,7 +50,7 @@ export default function SystemsModule() {
     }
 
     return {
-      x: (equation2.c * equation1.b - equation1.c * equation2.b) / det,
+      x: (equation1.c * equation2.b - equation2.c * equation1.b) / det,
       y: (equation1.a * equation2.c - equation2.a * equation1.c) / det,
     };
   }, [equation1, equation2, numEquations]);
@@ -105,7 +105,7 @@ Your system:
 
 To solve: x = A⁻¹b  (when det(A) ≠ 0)
 Or use Gaussian elimination!`,
-      hint: 'The matrix view shows the same system in compact form. det(A) = ${(equation1.a * equation2.b - equation2.a * equation1.b).toFixed(2)}.',
+      hint: `The matrix view shows the same system in compact form. det(A) = ${(equation1.a * equation2.b - equation2.a * equation1.b).toFixed(2)}.`,
       action: 'Compare equation and matrix views',
     },
   ];

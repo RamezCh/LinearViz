@@ -181,7 +181,7 @@ export default function InTheSpan({ onSubmit, attempts, maxAttempts, score, diff
                   {scoreForRound >= 80 ? 'Perfect Match!' : scoreForRound >= 50 ? 'Almost There!' : 'Keep Trying!'}
                 </p>
                 <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Correct coefficients: {label} = {problem.c1.toFixed(1)}, c₂ = {problem.c2.toFixed(1)}
+                  Correct coefficients: c₁ = {problem.c1.toFixed(1)}, c₂ = {problem.c2.toFixed(1)}
                 </p>
               </div>
               <div className="text-right">

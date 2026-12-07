@@ -18,6 +18,7 @@ export default function AngleArc({
   animated = false,
   animatedDuration = 500,
   fillOpacity = 0.3,
+  dimensions,
 }) {
   const { worldToScreen, darkMode } = useCanvasContext();
   const angleRef = useRef(0);

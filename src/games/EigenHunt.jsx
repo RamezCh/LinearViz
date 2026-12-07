@@ -293,8 +293,8 @@ export default function EigenHunt({
                   key={i}
                   x1={320 + v.x * 5}
                   y1={160 - v.y * 5}
-                  x2={320 + v.x * point.length * 30 * transformationProgress}
-                  y2={160 + v.y * point.length * 30 * transformationProgress}
+                  x2={320 + v.x * v.length * 30 * transformationProgress}
+                  y2={160 - v.y * v.length * 30 * transformationProgress}
                   stroke="#94a3b8"
                   strokeWidth="0.5"
                   strokeLinecap="round"

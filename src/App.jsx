@@ -4,6 +4,7 @@ import { Navbar } from './components/Shell/Navbar';
 import { Sidebar } from './components/Shell/Sidebar';
 import NotationPanel from './components/NotationPanel/NotationPanel';
 import ConceptBridgePanel from './components/Shell/ConceptBridge';
+import ModuleErrorBoundary from './components/Shell/ModuleErrorBoundary';
 import { modules } from './data/modules';
 
 const ModuleComponents = {
@@ -136,13 +137,15 @@ export default function App() {
       <div className="flex flex-1 min-h-0 overflow-hidden" style={{ paddingTop: '3.75rem' }}>
         <Sidebar onShowBridge={() => setBridgeOpen(true)} />
         <main className="flex-1 min-h-0 overflow-hidden transition-all duration-300">
-          <Suspense fallback={<LoadingState />}>
-            {ModuleComponent ? (
-              <ModuleComponent />
-            ) : (
-              <ComingSoon moduleData={currentModuleData} />
-            )}
-          </Suspense>
+          <ModuleErrorBoundary moduleId={currentModule} title={currentModuleData?.title}>
+            <Suspense fallback={<LoadingState />}>
+              {ModuleComponent ? (
+                <ModuleComponent />
+              ) : (
+                <ComingSoon moduleData={currentModuleData} />
+              )}
+            </Suspense>
+          </ModuleErrorBoundary>
         </main>
       </div>
       <NotationPanel isOpen={notationOpen} onClose={() => setNotationOpen(false)} />
