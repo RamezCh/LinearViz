@@ -5,7 +5,12 @@ import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { Plus, Trash2, ZoomIn, ZoomOut, RotateCcw, Move, Edit3, Check, X } from 'lucide-react';
 import CompletionToggle from '../../components/UI/CompletionToggle';
 import { magnitude, dotProduct, angleBetween } from '../../utils/linalg';
-import { InlineText, VectorDisplay } from '../../components/UI/Math';
+import { VectorDisplay } from '../../components/UI/Math';
+import {
+  StepCard, IconButton, ToggleChip, PanelTitle, HintBar,
+  LessonToolbar, ToolbarSpacer, ToolbarReadout,
+  usePlane, PlaneGrid, PlaneAxes, Arrow,
+} from '../../components/Lesson';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
@@ -20,8 +25,6 @@ export default function VectorsModule() {
   ]);
   const [selectedId, setSelectedId] = useState(1);
   const [currentStep, setCurrentStep] = useState(0);
-  const [zoom, setZoom] = useState(1.2);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
   const [showSum, setShowSum] = useState(true);
   const [showAngle, setShowAngle] = useState(true);
   const [learnMode, setLearnMode] = useState(true);
@@ -32,25 +35,10 @@ export default function VectorsModule() {
   const [showSumAnimation, setShowSumAnimation] = useState(false);
   const [sumAnimationStep, setSumAnimationStep] = useState(0);
   const [showDotProductViz, setShowDotProductViz] = useState(false);
-  const canvasRef = useRef(null);
-  const isPanning = useRef(false);
-  const lastPos = useRef({ x: 0, y: 0 });
-  const [svgSize, setSvgSize] = useState({ w: 600, h: 400 });
-
-  // ResizeObserver to track actual SVG pixel dimensions
-  useEffect(() => {
-    if (!canvasRef.current) return;
-    const ro = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        if (width > 0 && height > 0) {
-          setSvgSize({ w: width, h: height });
-        }
-      }
-    });
-    ro.observe(canvasRef.current);
-    return () => ro.disconnect();
-  }, []);
+  const [canvasRef, plane] = usePlane({ extent: GRID_EXTENT, initialZoom: 1.2, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM });
+  const { toCanvas, fromCanvas, zoom, setZoom, setPan, zoomIn, zoomOut } = plane;
+  const svgSize = plane.size;
+  const pixelsPerUnit = plane.ppu;
 
   useEffect(() => {
     if (!showSumAnimation) {
@@ -68,29 +56,6 @@ export default function VectorsModule() {
 
   const selectedVec = useMemo(() => vectors.find(v => v.id === selectedId) || null, [vectors, selectedId]);
 
-  // The scale: how many pixels per world-unit
-  const pixelsPerUnit = useMemo(() => {
-    const minDim = Math.min(svgSize.w, svgSize.h);
-    return (minDim / (2 * GRID_EXTENT)) * zoom;
-  }, [svgSize.w, svgSize.h, zoom]);
-
-  const toCanvas = useCallback((wx, wy) => {
-    return {
-      x: svgSize.w / 2 + wx * pixelsPerUnit + pan.x,
-      y: svgSize.h / 2 - wy * pixelsPerUnit + pan.y,
-    };
-  }, [svgSize.w, svgSize.h, pixelsPerUnit, pan]);
-
-  const fromCanvas = useCallback((cx, cy) => {
-    if (pixelsPerUnit === 0) return { x: 0, y: 0 };
-    return {
-      x: (cx - svgSize.w / 2 - pan.x) / pixelsPerUnit,
-      y: -(cy - svgSize.h / 2 - pan.y) / pixelsPerUnit,
-    };
-  }, [svgSize.w, svgSize.h, pixelsPerUnit, pan]);
-
-  const zoomIn = () => setZoom(z => Math.min(MAX_ZOOM, z * 1.2));
-  const zoomOut = () => setZoom(z => Math.max(MIN_ZOOM, z / 1.2));
 
   const addVector = () => {
     const id = Date.now();
@@ -257,18 +222,10 @@ export default function VectorsModule() {
     },
   ];
 
-  const handleWheel = (e) => {
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setZoom(z => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z * delta)));
-  };
+  const handleWheel = plane.onWheel;
 
   const handleMouseDown = (e) => {
-    if (e.button === 1 || (e.button === 0 && e.altKey)) {
-      isPanning.current = true;
-      lastPos.current = { x: e.clientX, y: e.clientY };
-      return;
-    }
+    if (plane.startPan(e)) return;
     if (!canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const cx = e.clientX - rect.left;
@@ -291,13 +248,7 @@ export default function VectorsModule() {
   };
 
   const handleMouseMove = (e) => {
-    if (isPanning.current) {
-      const dx = e.clientX - lastPos.current.x;
-      const dy = e.clientY - lastPos.current.y;
-      setPan(p => ({ x: p.x + dx, y: p.y + dy }));
-      lastPos.current = { x: e.clientX, y: e.clientY };
-      return;
-    }
+    if (plane.movePan(e)) return;
     if (!dragging || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const cx = e.clientX - rect.left;
@@ -311,57 +262,15 @@ export default function VectorsModule() {
   };
 
   const handleMouseUp = () => {
-    isPanning.current = false;
+    plane.endPan();
     setDragging(null);
   };
 
   // ── Rendering helpers ──
 
-  const renderGrid = () => {
-    const lines = [];
-    const { w, h } = svgSize;
-    // How many grid lines we need to cover the visible area
-    const visibleExtentX = (w / 2) / pixelsPerUnit + Math.abs(pan.x) / pixelsPerUnit + 1;
-    const visibleExtentY = (h / 2) / pixelsPerUnit + Math.abs(pan.y) / pixelsPerUnit + 1;
-    const maxExtent = Math.ceil(Math.max(visibleExtentX, visibleExtentY, GRID_EXTENT));
-
-    for (let i = -maxExtent; i <= maxExtent; i++) {
-      const pos = toCanvas(i, 0);
-      if (pos.x >= 0 && pos.x <= w) {
-        lines.push(
-          <line key={`v${i}`} x1={pos.x} y1={0} x2={pos.x} y2={h}
-            stroke="var(--color-rule)" strokeWidth="1" />
-        );
-      }
-      const posY = toCanvas(0, i);
-      if (posY.y >= 0 && posY.y <= h) {
-        lines.push(
-          <line key={`h${i}`} x1={0} y1={posY.y} x2={w} y2={posY.y}
-            stroke="var(--color-rule)" strokeWidth="1" />
-        );
-      }
-    }
-    return lines;
-  };
-
-  const renderArrow = (from, to, color, width = 3, dashed = false) => {
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 3) return null;
-    const a = Math.atan2(dy, dx);
-    const headLen = Math.min(14, len * 0.3);
-    const headAngle = Math.PI / 6;
-    return (
-      <g>
-        <line x1={from.x} y1={from.y} x2={to.x} y2={to.y}
-          stroke={color} strokeWidth={width} strokeDasharray={dashed ? '8 4' : undefined} strokeLinecap="round" />
-        <polygon
-          points={`${to.x},${to.y} ${to.x - headLen * Math.cos(a - headAngle)},${to.y - headLen * Math.sin(a - headAngle)} ${to.x - headLen * Math.cos(a + headAngle)},${to.y - headLen * Math.sin(a + headAngle)}`}
-          fill={color} />
-      </g>
-    );
-  };
+  const renderArrow = (from, to, color, width = 3, dashed = false) => (
+    <Arrow from={from} to={to} color={color} width={width} dashed={dashed} />
+  );
 
   const renderSumAnimation = () => {
     if (!showSumAnimation || activeSumVectors.length < 2 || !v1 || !v2) return null;
@@ -573,51 +482,15 @@ export default function VectorsModule() {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* Top Control Bar */}
-      <div
-        className="flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 flex-wrap"
-        style={{
-          backgroundColor: 'var(--color-paper)',
-          borderColor: 'var(--color-rule)',
-        }}
-      >
-        {/* Zoom controls */}
+      <LessonToolbar>
         <div className="flex items-center gap-1">
-          <button onClick={zoomOut}
-            className="p-1.5 rounded-lg transition-all duration-150"
-            style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }}
-            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'}
-            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-            title="Zoom Out">
-            <ZoomOut className="w-4 h-4" />
-          </button>
-
-          <div
-            className="px-2 py-0.5 rounded-lg text-xs font-semibold min-w-[48px] text-center"
-            style={{ backgroundColor: 'var(--color-paper-2)', color: 'var(--color-ink)', fontFamily: 'var(--font-mono)' }}
-          >
-            {Math.round(zoom * 100)}%
-          </div>
-
-          <button onClick={zoomIn}
-            className="p-1.5 rounded-lg transition-all duration-150"
-            style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }}
-            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'}
-            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-            title="Zoom In">
-            <ZoomIn className="w-4 h-4" />
-          </button>
-
-          <button onClick={() => setPan({ x: 0, y: 0 })}
-            className="p-1.5 rounded-lg transition-all duration-150"
-            style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }}
-            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'}
-            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-            title="Reset Position">
-            <Move className="w-4 h-4" />
-          </button>
+          <IconButton onClick={zoomOut} title="Zoom Out" icon={ZoomOut} />
+          <ToolbarReadout>{Math.round(zoom * 100)}%</ToolbarReadout>
+          <IconButton onClick={zoomIn} title="Zoom In" icon={ZoomIn} />
+          <IconButton onClick={() => setPan({ x: 0, y: 0 })} title="Reset Position" icon={Move} />
         </div>
 
-        <div className="flex-1" />
+        <ToolbarSpacer />
 
         {/* Quick math display */}
         {activeSumVectors.length > 0 && (
@@ -658,39 +531,14 @@ export default function VectorsModule() {
           </div>
         )}
 
-        {/* Toggle buttons */}
         <div className="flex items-center gap-1.5">
-          <button onClick={() => setLearnMode(!learnMode)}
-            className="px-3 py-1 text-xs font-semibold rounded-lg border transition-all duration-150"
-            style={learnMode
-              ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)', borderColor: 'var(--color-accent)' }
-              : { backgroundColor: 'var(--color-paper)', color: 'var(--color-ink-2)', borderColor: 'var(--color-rule)' }
-            }
-          >
-            {learnMode ? '✓ ' : ''}Learn
-          </button>
-
-          <button onClick={() => setShowSum(!showSum)}
-            className="px-3 py-1 text-xs font-semibold rounded-lg transition-all duration-150 border"
-            style={showSum
-              ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)', borderColor: 'var(--color-accent)' }
-              : { backgroundColor: 'var(--color-paper)', color: 'var(--color-ink-2)', borderColor: 'var(--color-rule)' }
-            }
-          >
-            {showSum ? '✓ ' : ''}Sum
-          </button>
-
-          <button onClick={() => setShowAngle(!showAngle)}
-            className="px-3 py-1 text-xs font-semibold rounded-lg transition-all duration-150 border"
-            style={showAngle
-              ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)', borderColor: 'var(--color-accent)' }
-              : { backgroundColor: 'var(--color-paper)', color: 'var(--color-ink-2)', borderColor: 'var(--color-rule)' }
-            }
-          >
-            {showAngle ? '✓ ' : ''}Angle
-          </button>
-
-          <button onClick={() => {
+          <ToggleChip active={learnMode} onClick={() => setLearnMode(!learnMode)}>Learn</ToggleChip>
+          <ToggleChip active={showSum} onClick={() => setShowSum(!showSum)}>Sum</ToggleChip>
+          <ToggleChip active={showAngle} onClick={() => setShowAngle(!showAngle)}>Angle</ToggleChip>
+          <ToggleChip
+            active={showSumAnimation}
+            activeColor="var(--color-sum)"
+            onClick={() => {
               if (showSumAnimation) {
                 setShowSum(true);
                 setShowAngle(true);
@@ -701,124 +549,18 @@ export default function VectorsModule() {
                 setShowSumAnimation(true);
               }
             }}
-            className="px-3 py-1 text-xs font-semibold rounded-lg transition-all duration-150 border"
-            style={showSumAnimation
-              ? { backgroundColor: 'var(--color-sum)', color: 'var(--color-paper)', borderColor: 'var(--color-sum)' }
-              : { backgroundColor: 'var(--color-paper)', color: 'var(--color-ink-2)', borderColor: 'var(--color-rule)' }
-            }
           >
-            {showSumAnimation ? '✓ ' : ''}Sum Anim
-          </button>
+            Sum Anim
+          </ToggleChip>
         </div>
 
-        <button onClick={resetAll}
-          className="p-1.5 rounded-lg transition-all duration-150"
-          style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }}
-          onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'}
-          onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-          title="Reset All">
-          <RotateCcw className="w-4 h-4" />
-        </button>
-      </div>
+        <IconButton onClick={resetAll} title="Reset All" icon={RotateCcw} />
+      </LessonToolbar>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
         {/* Guided Learning Card */}
-        {learnMode && (
-          <div
-            className="px-4 py-2.5 border-b flex-shrink-0"
-            style={{
-              background: 'linear-gradient(to right, rgba(75,150,200,0.06), rgba(75,200,150,0.06))',
-              borderColor: 'var(--color-rule)',
-            }}
-          >
-            <div className="flex items-center gap-3 max-w-full">
-              {/* Step counter */}
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
-                  style={{
-                    backgroundColor: 'var(--color-accent)',
-                    color: 'var(--color-paper)',
-                    fontFamily: 'var(--font-mono)',
-                  }}
-                >
-                  {currentStep + 1}
-                </div>
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-muted)', fontFamily: 'var(--font-mono)' }}>
-                  / {steps.length}
-                </span>
-              </div>
-
-              {/* Vertical divider */}
-              <div className="w-px h-8 flex-shrink-0" style={{ backgroundColor: 'var(--color-rule)' }} />
-
-              {/* Step content */}
-              <div className="flex-1 min-w-0 overflow-hidden">
-                <h3
-                  className="text-sm font-bold mb-0.5 truncate"
-                  style={{
-                    color: 'var(--color-ink)',
-                    fontFamily: 'var(--font-display)',
-                  }}
-                >
-                  {steps[currentStep].title}
-                </h3>
-                <p
-                  className="text-xs leading-relaxed"
-                  style={{ color: 'var(--color-muted)', whiteSpace: 'pre-line' }}
-                >
-                  <InlineText text={steps[currentStep].concept} />
-                </p>
-              </div>
-
-              {/* Nav buttons */}
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <button
-                  onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
-                  style={{
-                    backgroundColor: currentStep > 0 ? 'var(--color-paper-2)' : 'transparent',
-                    color: currentStep > 0 ? 'var(--color-ink)' : 'transparent',
-                    cursor: currentStep > 0 ? 'pointer' : 'default',
-                  }}
-                  disabled={currentStep <= 0}
-                >
-                  ←
-                </button>
-
-                <div className="flex items-center gap-1">
-                  {steps.map((_, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setCurrentStep(i)}
-                      className="rounded-full transition-all duration-200"
-                      style={{
-                        width: currentStep === i ? '10px' : '5px',
-                        height: '5px',
-                        backgroundColor: currentStep === i ? 'var(--color-accent)' : 'var(--color-rule)',
-                        cursor: 'pointer',
-                      }}
-                    />
-                  ))}
-                </div>
-
-                <button
-                  onClick={() => setCurrentStep(Math.min(steps.length - 1, currentStep + 1))}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
-                  style={{
-                    backgroundColor: currentStep < steps.length - 1 ? 'var(--color-accent)' : 'transparent',
-                    color: currentStep < steps.length - 1 ? 'var(--color-paper)' : 'transparent',
-                    cursor: currentStep < steps.length - 1 ? 'pointer' : 'default',
-                  }}
-                  disabled={currentStep >= steps.length - 1}
-                >
-                  →
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} />}
 
         {/* Canvas + Right Panel */}
         <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -847,41 +589,8 @@ export default function VectorsModule() {
               }}
               onTouchEnd={handleMouseUp}
             >
-              {renderGrid()}
-              {(() => {
-                const origin = toCanvas(0, 0);
-                const { w, h } = svgSize;
-                return (
-                  <g>
-                    {/* Extended axis lines */}
-                    <line x1={0} y1={origin.y} x2={w} y2={origin.y} stroke="var(--color-neutral)" strokeWidth="1.5" opacity="0.4" />
-                    <line x1={origin.x} y1={0} x2={origin.x} y2={h} stroke="var(--color-neutral)" strokeWidth="1.5" opacity="0.4" />
-                    {/* Origin crosshair */}
-                    <line x1={origin.x - 12} y1={origin.y} x2={origin.x + 12} y2={origin.y} stroke="var(--color-neutral)" strokeWidth="2.5" opacity="0.9" />
-                    <line x1={origin.x} y1={origin.y - 12} x2={origin.x} y2={origin.y + 12} stroke="var(--color-neutral)" strokeWidth="2.5" opacity="0.9" />
-                    {/* Origin dot */}
-                    <circle cx={origin.x} cy={origin.y} r={7} fill="var(--color-accent)" />
-                    <circle cx={origin.x} cy={origin.y} r={3.5} fill="var(--color-paper)" />
-                    {/* Axis labels */}
-                    <text x={w - 14} y={origin.y - 10} fill="var(--color-neutral)" fontSize="11" fontWeight="600"
-                      fontFamily="var(--font-mono)" textAnchor="end" opacity="0.7">x</text>
-                    <text x={origin.x + 12} y={16} fill="var(--color-neutral)" fontSize="11" fontWeight="600"
-                      fontFamily="var(--font-mono)" textAnchor="start" opacity="0.7">y</text>
-                    {/* Origin label */}
-                    <text
-                      x={origin.x + 16}
-                      y={origin.y + 20}
-                      fill="oklch(52% 0.10 155)"
-                      fontSize="10"
-                      fontWeight="600"
-                      fontFamily="var(--font-mono)"
-                      dominantBaseline="auto"
-                    >
-                      (0, 0)
-                    </text>
-                  </g>
-                );
-              })()}
+              <PlaneGrid plane={plane} />
+              <PlaneAxes plane={plane} />
               {renderParallelogram()}
               {renderTipToTailChain()}
               {vectors.map(renderVector)}
@@ -1130,9 +839,7 @@ export default function VectorsModule() {
               {/* Vector Addition */}
               {activeSumVectors.length >= 1 && (
                 <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
-                  <div className="font-semibold mb-3 text-xs" style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                    Vector Addition
-                  </div>
+                  <PanelTitle className="mb-3">Vector Addition</PanelTitle>
 
                   {/* Vectors displayed side by side with operators */}
                   <div className="flex items-center justify-center gap-2 mb-3">
@@ -1191,9 +898,7 @@ export default function VectorsModule() {
               {/* Dot Product */}
               {vectors.length >= 2 && v1 && v2 && (
                 <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
-                  <div className="font-semibold mb-3 text-xs" style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                    Dot Product
-                  </div>
+                  <PanelTitle className="mb-3">Dot Product</PanelTitle>
 
                   {/* Vectors displayed side by side with dot product symbol */}
                   <div className="flex items-center justify-center gap-2 mb-3">
@@ -1271,24 +976,9 @@ export default function VectorsModule() {
       </div>
 
       {/* Bottom hint bar */}
-      <div
-        className="px-4 py-1.5 text-xs flex items-center justify-center gap-3 border-t flex-shrink-0"
-        style={{
-          backgroundColor: 'var(--color-paper-2)',
-          borderColor: 'var(--color-rule)',
-          color: 'var(--color-muted)',
-        }}
-      >
-        <span>Drag tip to move</span>
-        <span>·</span>
-        <span>Scroll to zoom</span>
-        <span>·</span>
-        <span>Alt+drag to pan</span>
-        <span>·</span>
-        <span>Click ✏ to rename</span>
-        <span>·</span>
+      <HintBar hints={['Drag tip to move', 'Scroll to zoom', 'Alt+drag to pan', 'Click ✏ to rename']}>
         <CompletionToggle />
-      </div>
+      </HintBar>
     </div>
   );
 }

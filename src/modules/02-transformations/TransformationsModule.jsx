@@ -1,7 +1,11 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { ZoomIn, ZoomOut, RotateCcw, Move, Lightbulb, ChevronRight, ChevronLeft } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw, Move } from 'lucide-react';
 import TransformGrid from '../../components/Canvas/TransformGrid';
-import { Math as LatexMath, MathCard, FormulaRow, MatrixDisplay, Matrix, InlineText } from '../../components/UI/Math';
+import { Matrix } from '../../components/UI/Math';
+import {
+  StepCard, QuickTip, IconButton, ToggleChip, PanelTitle, HintBar,
+  LessonToolbar, ToolbarSpacer, ToolbarReadout,
+} from '../../components/Lesson';
 import {
   rotationMatrix, scaleMatrix, shearMatrix, reflectMatrix,
   det2x2, isInvertible, multiply
@@ -10,6 +14,9 @@ import {
 const MIN_ZOOM = 30;
 const MAX_ZOOM = 150;
 const DEFAULT_ZOOM = 100;
+
+const PRESET_LABELS = { rotate: 'Rotate', stretch: 'Stretch', shear: 'Shear', identity: 'Identity' };
+const STEP_GRADIENT = 'linear-gradient(to right, rgba(99,102,241,0.06), rgba(139,92,246,0.06))';
 
 const CONCEPTUAL_STEPS = new Set([0, 1, 4]);
 const QUICK_TIP_STEPS = new Set([2, 3, 5, 6, 7, 8]);
@@ -328,25 +335,17 @@ export default function TransformationsModule() {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* Top Control Bar */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 flex-wrap"
-        style={{ backgroundColor: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}>
-
+      <LessonToolbar>
         {/* Zoom */}
         <div className="flex items-center gap-1">
-          <button onClick={() => handleZoomChange(-1)} className="p-1.5 rounded-lg transition-all" style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
-            <ZoomOut className="w-4 h-4" />
-          </button>
-          <input type="range" min={MIN_ZOOM} max={MAX_ZOOM} value={zoom} onChange={e => setZoom(parseInt(e.target.value))} className="w-24 h-2 rounded-lg appearance-none cursor-pointer" style={{ accentColor: 'var(--color-accent)' }} />
-          <button onClick={() => handleZoomChange(1)} className="p-1.5 rounded-lg transition-all" style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
-            <ZoomIn className="w-4 h-4" />
-          </button>
-          <div className="px-2 py-0.5 rounded-lg text-xs font-semibold min-w-[48px] text-center" style={{ backgroundColor: 'var(--color-paper-2)', color: 'var(--color-ink)', fontFamily: 'var(--font-mono)' }}>{zoom}px</div>
-          <button onClick={() => { setZoom(DEFAULT_ZOOM); setPan({ x: 0, y: 0 }); }} className="p-1.5 rounded-lg transition-all" style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
-            <Move className="w-4 h-4" />
-          </button>
+          <IconButton onClick={() => handleZoomChange(-1)} title="Zoom Out" icon={ZoomOut} />
+          <input type="range" min={MIN_ZOOM} max={MAX_ZOOM} value={zoom} onChange={e => setZoom(parseInt(e.target.value))} className="w-24 h-2 rounded-lg appearance-none cursor-pointer" style={{ accentColor: 'var(--color-accent)' }} aria-label="Zoom" />
+          <IconButton onClick={() => handleZoomChange(1)} title="Zoom In" icon={ZoomIn} />
+          <ToolbarReadout>{zoom}px</ToolbarReadout>
+          <IconButton onClick={() => { setZoom(DEFAULT_ZOOM); setPan({ x: 0, y: 0 }); }} title="Reset Position" icon={Move} />
         </div>
 
-        <div className="flex-1" />
+        <ToolbarSpacer />
 
         {/* Presets */}
         <div className="hidden lg:flex items-center gap-1 flex-wrap">
@@ -369,95 +368,27 @@ export default function TransformationsModule() {
 
         {/* Toggles */}
         <div className="flex items-center gap-1.5">
-          <button onClick={() => setLearnMode(!learnMode)} className="px-3 py-1 text-xs font-semibold rounded-lg border transition-all"
-            style={learnMode ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)', borderColor: 'var(--color-accent)' } : { backgroundColor: 'var(--color-paper)', color: 'var(--color-ink-2)', borderColor: 'var(--color-rule)' }}>
-            {learnMode ? '✓ ' : ''}Learn
-          </button>
-          <button onClick={() => setShowCompose(!showCompose)} className="px-3 py-1 text-xs font-semibold rounded-lg border transition-all"
-            style={showCompose ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)', borderColor: 'var(--color-accent)' } : { backgroundColor: 'var(--color-paper)', color: 'var(--color-ink-2)', borderColor: 'var(--color-rule)' }}>
-            {showCompose ? '✓ ' : ''}Compose
-          </button>
+          <ToggleChip active={learnMode} onClick={() => setLearnMode(!learnMode)}>Learn</ToggleChip>
+          <ToggleChip active={showCompose} onClick={() => setShowCompose(!showCompose)}>Compose</ToggleChip>
         </div>
 
-        <button onClick={resetAll} className="p-1.5 rounded-lg" style={{ color: 'var(--color-muted)', backgroundColor: 'transparent' }}
-          onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-2)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
-          <RotateCcw className="w-4 h-4" />
-        </button>
-      </div>
+        <IconButton onClick={resetAll} title="Reset All" icon={RotateCcw} />
+      </LessonToolbar>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
         {/* Step Panel */}
         {learnMode && (
-          <div className="px-4 py-2.5 border-b flex-shrink-0"
-            style={{ background: 'linear-gradient(to right, rgba(99,102,241,0.06), rgba(139,92,246,0.06))', borderColor: 'var(--color-rule)' }}>
-            <div className="flex items-center gap-3 max-w-full">
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
-                  style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)', fontFamily: 'var(--font-mono)' }}>
-                  {currentStep + 1}
-                </div>
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-muted)', fontFamily: 'var(--font-mono)' }}>/ {steps.length}</span>
-              </div>
-              <div className="w-px h-8 flex-shrink-0" style={{ backgroundColor: 'var(--color-rule)' }} />
-              <div className="flex-1 min-w-0 overflow-hidden">
-                <h3 className="text-sm font-bold mb-0.5 truncate" style={{ color: 'var(--color-ink)', fontFamily: 'var(--font-display)' }}>{steps[currentStep].title}</h3>
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-                  <InlineText text={steps[currentStep].concept} />
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <button onClick={() => setCurrentStep(Math.max(0, currentStep - 1))} className="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
-                  style={{ backgroundColor: currentStep > 0 ? 'var(--color-paper-2)' : 'transparent', color: currentStep > 0 ? 'var(--color-ink)' : 'transparent' }} disabled={currentStep <= 0}>
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <div className="flex items-center gap-0.5">
-                  {steps.map((_, i) => (
-                    <button key={i} onClick={() => setCurrentStep(i)} className="rounded-full transition-all" style={{ width: currentStep === i ? 8 : 5, height: currentStep === i ? 8 : 5, backgroundColor: currentStep === i ? 'var(--color-accent)' : 'var(--color-rule)', cursor: 'pointer' }} />
-                  ))}
-                </div>
-                <button onClick={() => setCurrentStep(Math.min(steps.length - 1, currentStep + 1))} className="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
-                  style={{ backgroundColor: currentStep < steps.length - 1 ? 'var(--color-accent)' : 'transparent', color: currentStep < steps.length - 1 ? 'var(--color-paper)' : 'transparent' }} disabled={currentStep >= steps.length - 1}>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Tip for preset steps */}
-            {quickTip && quickTipVisible && (
-              <div className="mt-2 p-3 rounded-xl" style={{ backgroundColor: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}>
-                <div className="flex items-start gap-2">
-                  <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: '#F59E0B' }} />
-                  <div className="flex-1">
-                    <div className="font-semibold text-xs mb-1" style={{ color: '#F59E0B' }}>{quickTip.title}</div>
-                    <div className="text-xs mb-2" style={{ color: 'var(--color-muted)' }}>{quickTip.tip}</div>
-                    <div className="text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>{quickTip.action}</div>
-                  </div>
-                  <button onClick={() => setQuickTipVisible(false)} className="p-1 rounded-lg" style={{ color: 'var(--color-muted)' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--color-paper-3)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
-                    ✕
-                  </button>
-                </div>
-                {quickTip.presets.length > 0 && (
-                  <div className="flex items-center gap-1 mt-2">
-                    <span className="text-xs" style={{ color: 'var(--color-muted)' }}>Try:</span>
-                    {quickTip.presets.map(p => (
-                      <button key={p} onClick={() => applyPreset(p)}
-                        className="px-2 py-1 text-xs font-semibold rounded-lg transition-all"
-                        style={activePresetForTip === p ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' } : { backgroundColor: 'var(--color-paper-2)', color: 'var(--color-ink)' }}>
-                        {p.charAt(0).toUpperCase() + p.slice(1)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {quickTip && !quickTipVisible && (
-              <button onClick={() => setQuickTipVisible(true)} className="mt-2 flex items-center gap-1 text-xs" style={{ color: '#F59E0B' }}>
-                <Lightbulb className="w-3 h-3" /> Show Tip
-              </button>
-            )}
-          </div>
+          <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} gradient={STEP_GRADIENT}>
+            <QuickTip
+              tip={quickTip && { ...quickTip, presets: quickTip.presets.map(key => ({ key, label: PRESET_LABELS[key] })) }}
+              visible={quickTipVisible}
+              onHide={() => setQuickTipVisible(false)}
+              onShow={() => setQuickTipVisible(true)}
+              onTry={applyPreset}
+              activeKey={activePresetForTip}
+            />
+          </StepCard>
         )}
 
         {/* Canvas + Right Panel */}
@@ -722,7 +653,7 @@ export default function TransformationsModule() {
             <div className="p-3 space-y-3">
               {/* Matrix with friendly labels */}
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
-                <div className="font-semibold mb-2 text-xs" style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Matrix M</div>
+                <PanelTitle className="mb-2">Matrix M</PanelTitle>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex items-center gap-1">
                     <span className="text-xs font-bold w-4" style={{ color: '#4A90E2' }}>a</span>
@@ -756,7 +687,7 @@ export default function TransformationsModule() {
 
               {/* Determinant */}
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
-                <div className="font-semibold mb-1 text-xs" style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Determinant</div>
+                <PanelTitle className="mb-1">Determinant</PanelTitle>
                 <div className="text-center py-2 rounded-xl font-mono font-bold text-lg"
                   style={{ backgroundColor: Math.abs(det) < 1e-10 ? 'rgba(220,53,69,0.1)' : det > 0 ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: Math.abs(det) < 1e-10 ? '#DC3749' : det > 0 ? '#7ED321' : '#DC3749', border: `2px solid ${Math.abs(det) < 1e-10 ? 'rgba(220,53,69,0.3)' : det > 0 ? 'rgba(126,211,33,0.3)' : 'rgba(220,53,69,0.3)'}` }}>
                   |det| = {Math.abs(det).toFixed(3)}
@@ -768,13 +699,13 @@ export default function TransformationsModule() {
 
               {/* Type */}
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
-                <div className="font-semibold mb-1 text-xs" style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Type</div>
+                <PanelTitle className="mb-1">Type</PanelTitle>
                 <div className="text-center py-2 rounded-xl font-semibold" style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' }}>{transformType}</div>
               </div>
 
               {/* Basis Vectors */}
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
-                <div className="font-semibold mb-2 text-xs" style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Basis Vectors</div>
+                <PanelTitle className="mb-2">Basis Vectors</PanelTitle>
                 <div className="space-y-1.5 text-sm font-mono">
                   <div className="flex items-center gap-2 p-1.5 rounded-lg" style={{ backgroundColor: 'var(--color-paper)' }}>
                     <span className="font-bold" style={{ color: '#4A90E2' }}>î</span>
@@ -791,7 +722,7 @@ export default function TransformationsModule() {
 
               {/* Invertible */}
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
-                <div className="font-semibold mb-1 text-xs" style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Invertible</div>
+                <PanelTitle className="mb-1">Invertible</PanelTitle>
                 <div className="text-center py-2 rounded-xl font-semibold"
                   style={{ backgroundColor: invertible ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: invertible ? '#7ED321' : '#DC3749', border: invertible ? '2px solid rgba(126,211,33,0.3)' : '2px solid rgba(220,53,69,0.3)' }}>
                   {invertible ? '✓ Yes' : '✗ No'}
@@ -803,16 +734,7 @@ export default function TransformationsModule() {
       </div>
 
       {/* Bottom hint bar */}
-      <div className="px-4 py-1.5 text-xs flex items-center justify-center gap-3 border-t"
-        style={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}>
-        <span>Edit a, b, c, d in sidebar</span>
-        <span>·</span>
-        <span>Scroll to zoom</span>
-        <span>·</span>
-        <span>Alt+drag to pan</span>
-        <span>·</span>
-        <span>|det| = area scaling</span>
-      </div>
+      <HintBar hints={['Edit a, b, c, d in sidebar', 'Scroll to zoom', 'Alt+drag to pan', '|det| = area scaling']} />
     </div>
   );
 }
