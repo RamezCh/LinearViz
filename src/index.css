@@ -255,3 +255,10 @@ html, body {
   display: flex;
   flex-direction: column;
 }
+/* Lesson: Next button pulses once the current step's task is done */
+@keyframes lesson-next-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-accent) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in oklch, var(--color-accent) 0%, transparent); }
+}
+.lesson-next-ready { animation: lesson-next-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .lesson-next-ready { animation: none; } }

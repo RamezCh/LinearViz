@@ -81,7 +81,7 @@ export default function StepCard({ steps, current, onChange, gradient = DEFAULT_
                 style={{
                   width: current === i ? '10px' : '5px',
                   height: '5px',
-                  backgroundColor: current === i ? 'var(--color-accent)' : 'var(--color-rule)',
+                  backgroundColor: current === i ? 'var(--color-accent)' : s.done ? 'var(--color-emerald)' : 'var(--color-rule)',
                   cursor: 'pointer',
                 }}
               />
@@ -90,7 +90,7 @@ export default function StepCard({ steps, current, onChange, gradient = DEFAULT_
 
           <button
             onClick={() => onChange(Math.min(steps.length - 1, current + 1))}
-            className="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${hasNext && step.done ? 'lesson-next-ready' : ''}`}
             style={{
               backgroundColor: hasNext ? 'var(--color-accent)' : 'transparent',
               color: hasNext ? 'var(--color-paper)' : 'transparent',

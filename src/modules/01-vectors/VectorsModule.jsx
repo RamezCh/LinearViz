@@ -10,6 +10,7 @@ import {
   StepCard, IconButton, ToggleChip, PanelTitle, HintBar,
   LessonToolbar, ToolbarSpacer, ToolbarReadout,
   usePlane, PlaneGrid, PlaneAxes, Arrow,
+  useGuidedSteps, useAnimationClock, stage,
 } from '../../components/Lesson';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
@@ -17,6 +18,15 @@ import 'katex/dist/katex.min.css';
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
 const GRID_EXTENT = 6;
+const INITIAL_A = [3, 2];
+const INITIAL_B = [1, -1];
+const AMBER = 'oklch(65% 0.100 70)';
+
+// Layers that are on by default (free mode) and that a lesson step can switch off.
+const DEFAULT_LAYERS = ['b', 'sum', 'angle', 'panel-add', 'panel-dot', 'add'];
+
+// Show whole numbers without decimals, others with one decimal.
+const fmt = (n) => (Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : n.toFixed(1));
 
 export default function VectorsModule() {
   const [vectors, setVectors] = useState([
@@ -33,26 +43,32 @@ export default function VectorsModule() {
   const [editName, setEditName] = useState('');
   const [sumIds, setSumIds] = useState([1, 2]);
   const [showSumAnimation, setShowSumAnimation] = useState(false);
-  const [sumAnimationStep, setSumAnimationStep] = useState(0);
+  const [sumReplay, setSumReplay] = useState(0);
+  const [scalarC, setScalarC] = useState(2);
   const [showDotProductViz, setShowDotProductViz] = useState(false);
   const [canvasRef, plane] = usePlane({ extent: GRID_EXTENT, initialZoom: 1.2, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM });
   const { toCanvas, fromCanvas, zoom, setZoom, setPan, zoomIn, zoomOut } = plane;
   const svgSize = plane.size;
   const pixelsPerUnit = plane.ppu;
 
+  // Tip-to-tail animation: 0 -> 1 over 3.2 s, then the static sum view returns.
+  const sumT = useAnimationClock(showSumAnimation, 3200, sumReplay);
   useEffect(() => {
-    if (!showSumAnimation) {
-      if (sumAnimationStep !== 0) setSumAnimationStep(0);
-      return;
-    }
-    if (sumAnimationStep === 0) {
-      setSumAnimationStep(1);
-      return;
-    }
-    if (sumAnimationStep >= 3) return;
-    const timer = setTimeout(() => setSumAnimationStep(s => s + 1), 1500);
-    return () => clearTimeout(timer);
-  }, [showSumAnimation, sumAnimationStep]);
+    if (!showSumAnimation || sumT < 1) return;
+    const done = setTimeout(() => {
+      setShowSumAnimation(false);
+      setShowSum(true);
+      setShowAngle(true);
+    }, 900);
+    return () => clearTimeout(done);
+  }, [showSumAnimation, sumT]);
+
+  const playSumAnimation = () => {
+    setShowSum(false);
+    setShowAngle(false);
+    setShowSumAnimation(true);
+    setSumReplay(r => r + 1);
+  };
 
   const selectedVec = useMemo(() => vectors.find(v => v.id === selectedId) || null, [vectors, selectedId]);
 
@@ -165,62 +181,119 @@ export default function VectorsModule() {
   const mag1 = v1 ? magnitude(v1.coords) : 0;
   const mag2 = v2 ? magnitude(v2.coords) : 0;
 
-  const steps = [
+  // ── Guided lesson ──
+  const vecA = vectors[0];
+  const vecB = vectors[1] || { name: 'b', coords: [0, 0] };
+  const [ax, ay] = vecA.coords;
+  const [bx, by] = vecB.coords;
+  const an = vecA.name;
+  const bn = vecB.name;
+  const sumAB = [ax + bx, ay + by];
+  const dotAB = ax * bx + ay * by;
+  const magA = magnitude(vecA.coords);
+
+  const stepDefs = [
     {
       title: 'What is a vector?',
-      concept: 'A vector is a directed arrow — it has both length (magnitude) and direction. Drag the tip of any arrow to change it.',
-      hint: 'Drag the tip of the arrow to move it. Notice how the coordinates change.',
-      action: 'Drag any vector to move it',
+      concept: 'A vector is an arrow that starts at the origin $(0, 0)$, the ringed dot where the two axes cross. It has a length and a direction.',
+      action: `Drag the tip of ${an} to a new spot`,
+      check: (c) => c.ax !== INITIAL_A[0] || c.ay !== INITIAL_A[1],
+      layers: [],
     },
     {
-      title: 'Where is the origin?',
-      concept: 'Every vector starts at the origin $(0, 0)$ — where the two bold axes cross. The center marker shows you where $(0, 0)$ is on the grid.',
-      hint: 'Look for the accent-colored circle at the center.',
-      action: 'Find the origin marker at 0, 0',
+      title: 'Reading the numbers',
+      concept: `$${an} = \\begin{pmatrix} ${fmt(ax)} \\\\ ${fmt(ay)} \\end{pmatrix}$ means ${fmt(Math.abs(ax))} steps ${ax >= 0 ? 'right' : 'left'}, then ${fmt(Math.abs(ay))} steps ${ay >= 0 ? 'up' : 'down'}. The dashed lines show the two parts. A negative number means left or down.`,
+      action: 'Make both numbers negative (point left and down)',
+      check: (c) => c.ax < 0 && c.ay < 0,
+      layers: ['components'],
     },
     {
-      title: 'Vector coordinates',
-      concept: `A vector is written as $\\begin{pmatrix} x \\\\ y \\end{pmatrix}$ where x is how far right and y is how far up. The vector $${selectedVec?.name || v1?.name || 'a'} = \\begin{pmatrix} ${selectedVec?.coords[0].toFixed(1) || 0} \\\\ ${selectedVec?.coords[1].toFixed(1) || 0} \\end{pmatrix}$ goes ${Math.abs(selectedVec?.coords[0] || 0).toFixed(0)} steps ${(selectedVec?.coords[0] || 0) >= 0 ? 'right' : 'left'} and ${Math.abs(selectedVec?.coords[1] || 0).toFixed(0)} steps ${(selectedVec?.coords[1] || 0) >= 0 ? 'up' : 'down'} from the origin.`,
-      hint: 'Select a vector in the legend overlay to see its coordinates.',
-      action: 'Select a vector and read its coordinates',
+      title: 'How long is it?',
+      concept: `The two parts and the arrow form a right triangle, so Pythagoras gives the length: $\\|${an}\\| = \\sqrt{${fmt(ax)}^2 + ${fmt(ay)}^2} \\approx ${magA.toFixed(2)}$.`,
+      action: `Make ${an} exactly 5 long (try 3 across and 4 up)`,
+      check: (c) => Math.abs(c.magA - 5) < 1e-9,
+      layers: ['magnitude'],
     },
     {
-      title: 'What is magnitude?',
-      concept: `The magnitude $\\|${v1?.name || 'a'}\\| = \\sqrt{${v1?.coords[0].toFixed(1) || 0}^2 + ${v1?.coords[1].toFixed(1) || 0}^2} \\approx ${mag1.toFixed(1)}$ is the length of the arrow — the straight-line distance from the origin to the tip.`,
-      hint: 'The sidebar shows |a| = magnitude for the selected vector.',
-      action: 'Read the magnitude in the right sidebar',
+      title: 'Scaling a vector',
+      concept: `Multiplying by a number $c$ stretches the arrow: $${fmt(scalarC)}\\,${an} = \\begin{pmatrix} ${fmt(scalarC * ax)} \\\\ ${fmt(scalarC * ay)} \\end{pmatrix}$. Each part is multiplied by $c$. A negative $c$ flips the arrow around.`,
+      action: 'Use the slider to set c to −1 and flip the arrow',
+      check: (c) => c.scalarC === -1,
+      layers: ['scalar'],
     },
     {
-      title: 'What is vector addition?',
-      concept: `Adding vectors places them tip-to-tail: $${v1?.name || 'a'} + ${v2?.name || 'b'} = \\begin{pmatrix} ${(v1?.coords[0] || 0) + (v2?.coords[0] || 0)} \\\\ ${(v1?.coords[1] || 0) + (v2?.coords[1] || 0)} \\end{pmatrix}$. The purple arrow $(\\Sigma)$ shows their sum.`,
-      hint: 'The purple Σ arrow is the sum. The dashed parallelogram shows how tip-to-tail addition works geometrically.',
-      action: 'Watch how a + b forms the purple sum arrow',
+      title: 'Adding: tip to tail',
+      concept: `To add $${bn}$ to $${an}$, slide $${bn}$ so its tail sits on the tip of $${an}$. The purple arrow from the origin to where you end up is $${an} + ${bn}$. Press Sum Anim to replay.`,
+      action: `Drag ${bn} and watch ${an} + ${bn} follow`,
+      check: (c) => c.bx !== INITIAL_B[0] || c.by !== INITIAL_B[1],
+      layers: ['b', 'sum', 'panel-add'],
+      autoplay: true,
     },
     {
-      title: 'What is the dot product?',
-      concept: `$${v1?.name || 'a'} \\cdot ${v2?.name || 'b'} = ${(v1?.coords[0] || 0).toFixed(1)} \\times ${(v2?.coords[0] || 0).toFixed(1)} + ${(v1?.coords[1] || 0).toFixed(1)} \\times ${(v2?.coords[1] || 0).toFixed(1)} = ${dotProd.toFixed(2)}$. Multiply matching coordinates and add!`,
-      hint: 'The sidebar shows the full dot product calculation with the component breakdown.',
-      action: 'Find the dot product calculation in the right sidebar',
+      title: 'Adding with numbers',
+      concept: `On paper, add the matching numbers: $${an} + ${bn} = \\begin{pmatrix} ${fmt(ax)} + ${fmt(bx)} \\\\ ${fmt(ay)} + ${fmt(by)} \\end{pmatrix} = \\begin{pmatrix} ${fmt(sumAB[0])} \\\\ ${fmt(sumAB[1])} \\end{pmatrix}$.`,
+      action: `Make ${an} + ${bn} land exactly on the origin`,
+      check: (c) => c.sumAB[0] === 0 && c.sumAB[1] === 0 && c.magA > 0,
+      layers: ['b', 'sum', 'panel-add'],
     },
     {
-      title: 'What does the dot product tell us?',
-      concept: `$${v1?.name || 'a'} \\cdot ${v2?.name || 'b'} = \\|${v1?.name || 'a'}\\| \\times \\|${v2?.name || 'b'}\\| \\times \\cos(\\theta) = ${mag1.toFixed(1)} \\times ${mag2.toFixed(1)} \\times \\cos(${angle.toFixed(0)}^\\circ) = ${dotProd.toFixed(2)}$. The dot product measures how much vectors point in the SAME direction.`,
-      hint: 'Drag a vector to see the angle change. Watch the dot product sign change.',
-      action: 'Drag vectors to see angle affect dot product sign',
+      title: 'The dot product',
+      concept: `The dot product turns two vectors into one number: multiply the matching parts, then add. $${an} \\cdot ${bn} = ${fmt(ax)} \\times ${fmt(bx)} + ${fmt(ay)} \\times ${fmt(by)} = ${fmt(dotAB)}$.`,
+      action: 'Make the dot product exactly 0',
+      check: (c) => c.dotAB === 0 && c.magA > 0 && c.magB > 0,
+      layers: ['b', 'angle', 'panel-dot'],
     },
     {
-      title: 'Angle interpretation',
-      concept: `• Positive: acute angle $(<90^\\circ)$ — similar direction\n• Zero: perpendicular $(90^\\circ)$ — no overlap\n• Negative: obtuse $(>90^\\circ)$ — opposite directions\n• Geometrically: projection of one vector onto another.`,
-      hint: 'Watch the indicator in the right panel change as you move vectors.',
-      action: 'Check the dot product indicator in the sidebar',
+      title: 'What the number means',
+      concept: `Shine a light straight down onto the line through $${bn}$: $${an}$ casts the amber shadow. The dot product is the length of $${bn}$ times the shadow's length. It is positive when the shadow points along $${bn}$, negative when it points back, and 0 at a right angle.`,
+      action: 'Make the shadow point backwards (a negative dot product)',
+      check: (c) => c.dotAB < 0,
+      layers: ['b', 'angle', 'shadow', 'panel-dot'],
     },
     {
       title: 'Explore freely',
-      concept: `You have ${vectors.length} vector${vectors.length > 1 ? 's' : ''}: ${vectors.map(v => `$${v.name}=\\begin{pmatrix}${v.coords[0]},${v.coords[1]}\\end{pmatrix}$`).join(', ')}. Add more, rename them, or watch how they sum together. Experiment!`,
-      hint: 'Click + to add a vector, or click a vector name to select and rename it.',
+      concept: 'Everything is switched on now. Add vectors with +, tick the ones to add together, rename them with the pencil, and drag them around.',
       action: 'Add a third vector with the + button',
+      check: (c) => c.count >= 3,
+      layers: DEFAULT_LAYERS,
     },
   ];
+
+  const steps = useGuidedSteps(stepDefs, currentStep, {
+    ax, ay, bx, by, sumAB, dotAB, magA,
+    magB: magnitude(vecB.coords), scalarC, count: vectors.length,
+  });
+
+  // Which layers are visible: the current step decides in Learn mode; everything default otherwise.
+  const stepLayers = learnMode ? new Set(stepDefs[currentStep].layers) : null;
+  const has = (layer) => (stepLayers ? stepLayers.has(layer) : DEFAULT_LAYERS.includes(layer));
+  // Teaching overlays only appear in the step that introduces them.
+  const only = (layer) => Boolean(stepLayers?.has(layer));
+  const showSumEff = showSum && has('sum') && has('b');
+  const showAngleEff = showAngle && has('angle') && has('b');
+  const visibleVectors = has('b') ? vectors : vectors.slice(0, 1);
+
+  // Entering a step: reset the view it needs.
+  useEffect(() => {
+    if (!learnMode) return;
+    const def = stepDefs[currentStep];
+    const needsB = def.layers.includes('b');
+    if (needsB) {
+      setVectors(prev => (prev.length >= 2 ? prev : [...prev, { id: 2, name: 'b', coords: [...INITIAL_B], color: 'oklch(52% 0.160 155)' }]));
+      setSumIds(prev => (prev.length >= 2 ? prev : [vectors[0].id, vectors[1]?.id ?? 2]));
+    } else {
+      setSelectedId(vectors[0].id);
+    }
+    if (def.autoplay) {
+      playSumAnimation();
+    } else {
+      setShowSumAnimation(false);
+      setShowSum(true);
+      setShowAngle(true);
+    }
+    // Only re-run when the step changes, not on every drag.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStep, learnMode]);
 
   const handleWheel = plane.onWheel;
 
@@ -234,7 +307,7 @@ export default function VectorsModule() {
     const hitRadius = 1.5 / zoom + 0.5;
     let closest = null;
     let minDist = Infinity;
-    vectors.forEach(v => {
+    visibleVectors.forEach(v => {
       const dist = Math.hypot(world.x - v.coords[0], world.y - v.coords[1]);
       if (dist < minDist && dist < hitRadius) {
         minDist = dist;
@@ -272,61 +345,30 @@ export default function VectorsModule() {
     <Arrow from={from} to={to} color={color} width={width} dashed={dashed} />
   );
 
+  // Tip-to-tail animation: a copy of the second vector slides from the origin
+  // to the first vector's tip, then the sum arrow grows from the origin.
   const renderSumAnimation = () => {
     if (!showSumAnimation || activeSumVectors.length < 2 || !v1 || !v2) return null;
-    
+    const slide = stage(sumT, 0.05, 0.4);
+    const grow = stage(sumT, 0.5, 0.85);
+    const labelIn = stage(sumT, 0.8, 0.95);
     const origin = toCanvas(0, 0);
-    const v1Tip = toCanvas(v1.coords[0], v1.coords[1]);
-    const v1AtV2 = toCanvas(v1.coords[0] + v2.coords[0], v1.coords[1] + v2.coords[1]);
-    const ghostStart = v1Tip;
-    const ghostEnd = v1AtV2;
-    const sumTip = toCanvas(sumVec.coords[0], sumVec.coords[1]);
-
-    const v1MidX = (origin.x + v1Tip.x) / 2;
-    const v1MidY = (origin.y + v1Tip.y) / 2;
-    const v2MidX = (ghostStart.x + ghostEnd.x) / 2;
-    const v2MidY = (ghostStart.y + ghostEnd.y) / 2;
-    const sumMidX = (origin.x + sumTip.x) / 2;
-    const sumMidY = (origin.y + sumTip.y) / 2;
-
-    const getLabelOffset = (dirX, dirY) => {
-      if (Math.abs(dirY) > Math.abs(dirX)) {
-        return dirY > 0 ? { x: 12, y: 0, anchor: 'start' } : { x: -12, y: 0, anchor: 'end' };
-      }
-      return dirX > 0 ? { x: 0, y: -25, anchor: 'middle' } : { x: 0, y: 25, anchor: 'middle' };
-    };
-
-    const v2Offset = getLabelOffset(v2.coords[0], v2.coords[1]);
-    const sumOffset = getLabelOffset(sumVec.coords[0], sumVec.coords[1]);
-
+    const tail = toCanvas(v1.coords[0] * slide, v1.coords[1] * slide);
+    const head = toCanvas(v1.coords[0] * slide + v2.coords[0], v1.coords[1] * slide + v2.coords[1]);
+    const sumTip = toCanvas(sumVec.coords[0] * grow, sumVec.coords[1] * grow);
+    const fullSum = toCanvas(sumVec.coords[0], sumVec.coords[1]);
+    const labelPos = { x: (origin.x + fullSum.x) / 2, y: (origin.y + fullSum.y) / 2 - 18 };
     return (
       <g>
-        {sumAnimationStep >= 0 && (
-          <line x1={origin.x} y1={origin.y} x2={v1Tip.x} y2={v1Tip.y}
-            stroke={v1.color} strokeWidth="4" strokeLinecap="round" />
-        )}
-
-        {sumAnimationStep >= 1 && (
-          <g>
-            <line x1={ghostStart.x} y1={ghostStart.y} x2={ghostEnd.x} y2={ghostEnd.y}
-              stroke={v2.color} strokeWidth="3" strokeLinecap="round" strokeDasharray="6 4" />
-            <polygon points={`${ghostEnd.x},${ghostEnd.y} ${ghostEnd.x - 12},${ghostEnd.y + 6} ${ghostEnd.x - 12},${ghostEnd.y - 6}`}
-              fill={v2.color} />
-            <rect x={v2MidX + v2Offset.x - 28} y={v2MidY + v2Offset.y - 16} width="56" height="32" rx="6"
-              fill="var(--color-paper)" stroke={v2.color} strokeWidth="1.5" />
-            <text x={v2MidX + v2Offset.x} y={v2MidY + v2Offset.y}
-              fontSize="12" fontWeight="700" fontFamily="var(--font-mono)"
-              textAnchor={v2Offset.anchor} fill={v2.color}>{v2.name}</text>
-          </g>
-        )}
-
-        {sumAnimationStep >= 2 && (
-          <g>
-            {renderArrow(origin, sumTip, 'var(--color-sum)', 5)}
-            <rect x={sumMidX + sumOffset.x - 38} y={sumMidY + sumOffset.y - 16} width="76" height="32" rx="6"
+        <Arrow from={tail} to={head} color={v2.color} width={3} dashed />
+        <text x={(tail.x + head.x) / 2 + 10} y={(tail.y + head.y) / 2 - 10}
+          fontSize="12" fontWeight="700" fontFamily="var(--font-mono)" fill={v2.color}>{v2.name}</text>
+        {grow > 0 && <Arrow from={origin} to={sumTip} color="var(--color-sum)" width={5} />}
+        {labelIn > 0 && (
+          <g opacity={labelIn}>
+            <rect x={labelPos.x - 38} y={labelPos.y - 16} width="76" height="26" rx="6"
               fill="var(--color-paper)" stroke="var(--color-sum)" strokeWidth="1.5" />
-            <text x={sumMidX + sumOffset.x} y={sumMidY + sumOffset.y}
-              fontSize="11" fontWeight="700" fontFamily="var(--font-mono)"
+            <text x={labelPos.x} y={labelPos.y + 2} fontSize="11" fontWeight="700" fontFamily="var(--font-mono)"
               textAnchor="middle" fill="var(--color-sum)">{v1.name} + {v2.name}</text>
           </g>
         )}
@@ -334,8 +376,117 @@ export default function VectorsModule() {
     );
   };
 
+  // Dashed x and y parts of the first vector, as a right triangle.
+  // mode 'components' labels the parts; 'magnitude' adds the length.
+  const renderParts = (mode) => {
+    const [x, y] = vecA.coords;
+    if (x === 0 && y === 0) return null;
+    const o = toCanvas(0, 0);
+    const corner = toCanvas(x, 0);
+    const tip = toCanvas(x, y);
+    const sq = 10;
+    const sx = x >= 0 ? -1 : 1;
+    const sy = y >= 0 ? -1 : 1;
+    const partColor = 'var(--color-neutral)';
+    const xLabel = mode === 'magnitude' ? fmt(Math.abs(x)) : `x = ${fmt(x)} (${x >= 0 ? 'right' : 'left'})`;
+    const yLabel = mode === 'magnitude' ? fmt(Math.abs(y)) : `y = ${fmt(y)} (${y >= 0 ? 'up' : 'down'})`;
+    return (
+      <g>
+        {x !== 0 && <line x1={o.x} y1={o.y} x2={corner.x} y2={corner.y} stroke={partColor} strokeWidth="2.5" strokeDasharray="6 4" />}
+        {y !== 0 && <line x1={corner.x} y1={corner.y} x2={tip.x} y2={tip.y} stroke={partColor} strokeWidth="2.5" strokeDasharray="6 4" />}
+        {x !== 0 && y !== 0 && (
+          <path d={`M ${corner.x + sx * sq} ${corner.y} L ${corner.x + sx * sq} ${corner.y + sy * sq} L ${corner.x} ${corner.y + sy * sq}`}
+            fill="none" stroke={partColor} strokeWidth="1.5" />
+        )}
+        {x !== 0 && (
+          <text x={(o.x + corner.x) / 2} y={corner.y + (y >= 0 ? 18 : -10)} textAnchor="middle"
+            fontSize="12" fontWeight="700" fontFamily="var(--font-mono)" fill={partColor}>{xLabel}</text>
+        )}
+        {y !== 0 && (
+          <text x={corner.x + (x >= 0 ? 10 : -10)} y={(corner.y + tip.y) / 2} textAnchor={x >= 0 ? 'start' : 'end'}
+            dominantBaseline="middle" fontSize="12" fontWeight="700" fontFamily="var(--font-mono)" fill={partColor}>{yLabel}</text>
+        )}
+      </g>
+    );
+  };
+
+  // Length label for the magnitude step, placed beside the arrow on the side away from the triangle.
+  const renderLengthLabel = () => {
+    const [x, y] = vecA.coords;
+    if (x === 0 && y === 0) return null;
+    const o = toCanvas(0, 0);
+    const tip = toCanvas(x, y);
+    const corner = toCanvas(x, 0);
+    const mx = (o.x + tip.x) / 2;
+    const my = (o.y + tip.y) / 2;
+    const len = Math.hypot(tip.x - o.x, tip.y - o.y) || 1;
+    let nx = -(tip.y - o.y) / len;
+    let ny = (tip.x - o.x) / len;
+    if (nx * (corner.x - mx) + ny * (corner.y - my) > 0) { nx = -nx; ny = -ny; }
+    const off = 18 + 54 * Math.abs(nx) + 12 * Math.abs(ny);
+    const cx = mx + nx * off;
+    const cy = my + ny * off;
+    return (
+      <g>
+        <rect x={cx - 54} y={cy - 12} width="108" height="24" rx="6"
+          fill="var(--color-paper)" stroke={vecA.color} strokeWidth="1.5" />
+        <text x={cx} y={cy + 4} textAnchor="middle"
+          fontSize="12" fontWeight="700" fontFamily="var(--font-mono)" fill={vecA.color}>‖{an}‖ ≈ {magA.toFixed(2)}</text>
+      </g>
+    );
+  };
+
+  // The scaled copy c·a, drawn as a dashed amber arrow.
+  const renderScaled = () => {
+    const tip = toCanvas(scalarC * vecA.coords[0], scalarC * vecA.coords[1]);
+    return (
+      <g>
+        <Arrow from={toCanvas(0, 0)} to={tip} color={AMBER} width={4} dashed />
+        <text x={tip.x + 14} y={tip.y + 18} fontSize="13" fontWeight="700" fontFamily="var(--font-mono)" fill={AMBER}>
+          {fmt(scalarC)}·{an}
+        </text>
+      </g>
+    );
+  };
+
+  // The shadow of a on the line through b, with the perpendicular drop.
+  const renderShadow = () => {
+    const bb = bx * bx + by * by;
+    if (bb === 0) return null;
+    const k = dotAB / bb;
+    const px = k * bx;
+    const py = k * by;
+    const far = 40;
+    const lineA = toCanvas(-bx * far, -by * far);
+    const lineB = toCanvas(bx * far, by * far);
+    const o = toCanvas(0, 0);
+    const foot = toCanvas(px, py);
+    const tip = toCanvas(ax, ay);
+    const bl = Math.sqrt(bb);
+    const ux = bx / bl, uy = by / bl;
+    const toward = Math.hypot(ax - px, ay - py) > 1e-9 ? [(ax - px) / Math.hypot(ax - px, ay - py), (ay - py) / Math.hypot(ax - px, ay - py)] : [-uy, ux];
+    const sq = 0.25;
+    const back = k >= 0 ? -1 : 1;
+    const c1 = toCanvas(px + back * ux * sq, py + back * uy * sq);
+    const c2 = toCanvas(px + back * ux * sq + toward[0] * sq, py + back * uy * sq + toward[1] * sq);
+    const c3 = toCanvas(px + toward[0] * sq, py + toward[1] * sq);
+    return (
+      <g>
+        <line x1={lineA.x} y1={lineA.y} x2={lineB.x} y2={lineB.y} stroke={vecB.color} strokeWidth="1" strokeOpacity="0.45" strokeDasharray="4 4" />
+        <line x1={tip.x} y1={tip.y} x2={foot.x} y2={foot.y} stroke="var(--color-neutral)" strokeWidth="1.5" strokeDasharray="5 4" />
+        {Math.hypot(ax - px, ay - py) > 0.2 && Math.abs(k) * bl > 0.2 && (
+          <path d={`M ${c1.x} ${c1.y} L ${c2.x} ${c2.y} L ${c3.x} ${c3.y}`} fill="none" stroke="var(--color-neutral)" strokeWidth="1.2" />
+        )}
+        <line x1={o.x} y1={o.y} x2={foot.x} y2={foot.y} stroke={AMBER} strokeWidth="7" strokeLinecap="round" strokeOpacity="0.85" />
+        <text x={foot.x + 12} y={foot.y + (Math.abs(k) * bl < 0.8 ? -18 : 20)} fontSize="12" fontWeight="700" fontFamily="var(--font-mono)" fill={AMBER}>
+          shadow {k >= 0 ? (dotAB === 0 ? '= 0' : 'along ' + bn) : 'backwards'}
+        </text>
+      </g>
+    );
+  };
+
   const renderAngleArc = () => {
-    if (!v1 || !v2 || !showAngle || v1.id === v2.id) return null;
+    if (!v1 || !v2 || !showAngleEff || v1.id === v2.id) return null;
     const a1 = Math.atan2(v1.coords[1], v1.coords[0]);
     const a2 = Math.atan2(v2.coords[1], v2.coords[0]);
     let diff = a2 - a1;
@@ -381,7 +532,7 @@ export default function VectorsModule() {
 
   const renderParallelogram = () => {
     const active = vectors.filter(v => sumIds.includes(v.id));
-    if (!showSum || active.length !== 2 || !sumVec) return null;
+    if (!showSumEff || active.length !== 2 || !sumVec) return null;
     const v1 = active[0], v2 = active[1];
     if (v1.id === v2.id) return null;
 
@@ -406,7 +557,7 @@ export default function VectorsModule() {
   };
 
   const renderTipToTailChain = () => {
-    if (!showSum) return null;
+    if (!showSumEff) return null;
     const active = vectors.filter(v => sumIds.includes(v.id));
     if (active.length < 3) return null;
 
@@ -493,7 +644,7 @@ export default function VectorsModule() {
         <ToolbarSpacer />
 
         {/* Quick math display */}
-        {activeSumVectors.length > 0 && (
+        {has('sum') && activeSumVectors.length > 0 && (
           <div className="hidden lg:flex items-center gap-1.5 text-xs font-mono flex-wrap">
             {activeSumVectors.map((v, idx) => (
               <span key={v.id} className="flex items-center gap-1">
@@ -533,25 +684,24 @@ export default function VectorsModule() {
 
         <div className="flex items-center gap-1.5">
           <ToggleChip active={learnMode} onClick={() => setLearnMode(!learnMode)}>Learn</ToggleChip>
-          <ToggleChip active={showSum} onClick={() => setShowSum(!showSum)}>Sum</ToggleChip>
-          <ToggleChip active={showAngle} onClick={() => setShowAngle(!showAngle)}>Angle</ToggleChip>
-          <ToggleChip
+          {has('sum') && <ToggleChip active={showSum} onClick={() => setShowSum(!showSum)}>Sum</ToggleChip>}
+          {has('angle') && <ToggleChip active={showAngle} onClick={() => setShowAngle(!showAngle)}>Angle</ToggleChip>}
+          {has('sum') && <ToggleChip
             active={showSumAnimation}
             activeColor="var(--color-sum)"
+            title="Play the tip-to-tail animation"
             onClick={() => {
               if (showSumAnimation) {
+                setShowSumAnimation(false);
                 setShowSum(true);
                 setShowAngle(true);
-                setShowSumAnimation(false);
               } else {
-                setShowSum(false);
-                setShowAngle(false);
-                setShowSumAnimation(true);
+                playSumAnimation();
               }
             }}
           >
             Sum Anim
-          </ToggleChip>
+          </ToggleChip>}
         </div>
 
         <IconButton onClick={resetAll} title="Reset All" icon={RotateCcw} />
@@ -593,8 +743,12 @@ export default function VectorsModule() {
               <PlaneAxes plane={plane} />
               {renderParallelogram()}
               {renderTipToTailChain()}
-              {vectors.map(renderVector)}
-              {showSum && sumVec && (() => {
+              {only('shadow') && renderShadow()}
+              {(only('components') || only('magnitude')) && renderParts(only('magnitude') ? 'magnitude' : 'components')}
+              {visibleVectors.map(renderVector)}
+              {only('scalar') && renderScaled()}
+              {only('magnitude') && renderLengthLabel()}
+              {showSumEff && sumVec && (() => {
                 const sumTip = toCanvas(sumVec.coords[0], sumVec.coords[1]);
                 const origin = toCanvas(0, 0);
                 return (
@@ -636,8 +790,9 @@ export default function VectorsModule() {
                   letterSpacing: '0.06em',
                   fontFamily: 'var(--font-body)',
                 }}>
-                  Vectors ({vectors.length})
+                  Vectors ({visibleVectors.length})
                 </span>
+                {has('add') && (
                 <button onClick={addVector}
                   className="p-1 rounded-md transition-all duration-150 flex items-center justify-center"
                   style={{
@@ -649,9 +804,10 @@ export default function VectorsModule() {
                   title="Add Vector">
                   <Plus className="w-3.5 h-3.5" />
                 </button>
+                )}
               </div>
               <div className="px-2 py-1.5 space-y-0.5" style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                {vectors.map(vec => {
+                {visibleVectors.map(vec => {
                   const isSelected = selectedId === vec.id;
                   const isInSum = sumIds.includes(vec.id);
                   return (
@@ -673,6 +829,7 @@ export default function VectorsModule() {
                       }}
                     >
                       {/* Checkbox for sum inclusion */}
+                      {has('sum') && (
                       <input
                         type="checkbox"
                         checked={sumIds.includes(vec.id)}
@@ -690,6 +847,7 @@ export default function VectorsModule() {
                         style={{ accentColor: 'var(--color-accent)' }}
                         title="Include in Sum Addition"
                       />
+                      )}
                       {/* Color dot */}
                       <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: vec.color }} />
                       {/* Name */}
@@ -717,7 +875,7 @@ export default function VectorsModule() {
                   );
                 })}
                 {/* Sum entry */}
-                {showSum && sumVec && vectors.length >= 2 && (
+                {showSumEff && sumVec && vectors.length >= 2 && (
                   <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg border-t mt-1 pt-1.5"
                     style={{ borderColor: 'var(--color-sum)' }}>
                     <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: 'var(--color-sum)' }} />
@@ -740,6 +898,25 @@ export default function VectorsModule() {
               style={{ maxHeight: 'calc(100vh - 100px)' }}
             >
 
+              {/* Scaling slider (scaling step only) */}
+              {only('scalar') && (
+                <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)', border: `1.5px solid ${AMBER}` }}>
+                  <PanelTitle className="mb-2">Scale by c</PanelTitle>
+                  <input
+                    type="range" min={-2} max={3} step={0.5} value={scalarC}
+                    onChange={e => setScalarC(parseFloat(e.target.value))}
+                    className="w-full" style={{ accentColor: AMBER }}
+                    aria-label="Scale factor c"
+                  />
+                  <div className="flex justify-between text-xs font-mono mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                    <span>−2</span><span>0</span><span>3</span>
+                  </div>
+                  <div className="text-center text-sm font-mono font-semibold mt-2" style={{ color: AMBER }}>c = {fmt(scalarC)}</div>
+                  <div className="text-xs text-center mt-1 font-mono" style={{ color: 'var(--color-ink)' }}>
+                    {fmt(scalarC)}·{an} = ({fmt(scalarC)} × {fmt(ax)}, {fmt(scalarC)} × {fmt(ay)}) = ({fmt(scalarC * ax)}, {fmt(scalarC * ay)})
+                  </div>
+                </div>
+              )}
               {/* Selected Vector Details */}
               {selectedVec && (
                 <div
@@ -837,7 +1014,7 @@ export default function VectorsModule() {
               )}
 
               {/* Vector Addition */}
-              {activeSumVectors.length >= 1 && (
+              {has('panel-add') && activeSumVectors.length >= 1 && (
                 <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
                   <PanelTitle className="mb-3">Vector Addition</PanelTitle>
 
@@ -896,7 +1073,7 @@ export default function VectorsModule() {
               )}
 
               {/* Dot Product */}
-              {vectors.length >= 2 && v1 && v2 && (
+              {has('panel-dot') && vectors.length >= 2 && v1 && v2 && (
                 <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
                   <PanelTitle className="mb-3">Dot Product</PanelTitle>
 
@@ -957,6 +1134,7 @@ export default function VectorsModule() {
               )}
 
               {/* Add Vector button in sidebar */}
+              {has('add') && (
               <button onClick={addVector}
                 className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl transition-all duration-150 border"
                 style={{
@@ -970,6 +1148,7 @@ export default function VectorsModule() {
                 <Plus className="w-3.5 h-3.5" />
                 Add Vector
               </button>
+              )}
             </div>
           </div>
         </div>

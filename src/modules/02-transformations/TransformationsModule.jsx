@@ -4,7 +4,7 @@ import TransformGrid from '../../components/Canvas/TransformGrid';
 import { Matrix } from '../../components/UI/Math';
 import {
   StepCard, QuickTip, IconButton, ToggleChip, PanelTitle, HintBar,
-  LessonToolbar, ToolbarSpacer, ToolbarReadout,
+  LessonToolbar, ToolbarSpacer, ToolbarReadout, useGuidedSteps,
 } from '../../components/Lesson';
 import {
   rotationMatrix, scaleMatrix, shearMatrix, reflectMatrix,
@@ -15,50 +15,15 @@ const MIN_ZOOM = 30;
 const MAX_ZOOM = 150;
 const DEFAULT_ZOOM = 100;
 
-const PRESET_LABELS = { rotate: 'Rotate', stretch: 'Stretch', shear: 'Shear', identity: 'Identity' };
+const PRESET_LABELS = {
+  rotate: 'Rotate', stretch: 'Stretch', shear: 'Shear', identity: 'Identity',
+  reflectX: 'Flip ↑↓', reflectY: 'Flip ←→', reflectDiag: 'Flip ↔',
+};
 const STEP_GRADIENT = 'linear-gradient(to right, rgba(99,102,241,0.06), rgba(139,92,246,0.06))';
 
-const CONCEPTUAL_STEPS = new Set([0, 1, 4]);
-const QUICK_TIP_STEPS = new Set([2, 3, 5, 6, 7, 8]);
-
-const QUICK_TIPS = {
-  2: {
-    title: 'Rotation Tip',
-    tip: 'Use the "Rotate" preset. The angle slider goes from 0° to 360°. Watch the |det| = 1.00 badge stay constant!',
-    action: 'Try rotating to 90° — î points up and ĵ points left!',
-    presets: ['rotate'],
-  },
-  3: {
-    title: 'Stretch Tip',
-    tip: 'Use "Stretch" to scale. Drag sx (horizontal) and sy (vertical). Negative = flip that direction!',
-    action: 'Try sx = 2, sy = -1 to see a horizontal stretch with a flip.',
-    presets: ['stretch', 'shear'],
-  },
-  5: {
-    title: 'Area Tip',
-    tip: 'The shaded parallelogram IS the determinant. Drag any entry and watch its area change in real-time!',
-    action: 'Make det = 0 by dragging — everything flattens!',
-    presets: [],
-  },
-  6: {
-    title: 'Compose Tip',
-    tip: 'Enable "Compose" to see Matrix B. AB = apply B first, then A. Try different B values!',
-    action: 'Set B to Rotate 45° and see how AB changes the result.',
-    presets: [],
-  },
-  7: {
-    title: 'Order Tip',
-    tip: 'AB ≠ BA! Enable Compose and try: A = Rotate, B = Stretch. Now swap them. See the difference?',
-    action: 'The final shapes are completely different!',
-    presets: [],
-  },
-  8: {
-    title: 'Explore Tip',
-    tip: 'You have full control! Drag any of the four entries: a, b, c, d. Or use presets. Experiment freely!',
-    action: 'Try combining Rotation + Stretch for interesting effects.',
-    presets: ['rotate', 'stretch', 'shear', 'identity'],
-  },
-};
+// True when matrix m matches target t entry by entry (within tol).
+const near = (m, t, tol = 0.02) => m.every((row, i) => row.every((v, j) => Math.abs(v - t[i][j]) < tol));
+const fmt = (n) => (Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : n.toFixed(2));
 
 export default function TransformationsModule() {
   const [matrix, setMatrix] = useState([[1, 0], [0, 1]]);
@@ -84,6 +49,7 @@ export default function TransformationsModule() {
   const [animProgress, setAnimProgress] = useState(1);
 
   const [quickTipVisible, setQuickTipVisible] = useState(true);
+  const [composePlayed, setComposePlayed] = useState(false);
   const [activePresetForTip, setActivePresetForTip] = useState(null);
 
   const canvasRef = useRef(null);
@@ -118,52 +84,107 @@ export default function TransformationsModule() {
     return 'General';
   }, [matrix]);
 
-  const isConceptualStep = CONCEPTUAL_STEPS.has(currentStep);
-  const quickTip = QUICK_TIP_STEPS.has(currentStep) ? QUICK_TIPS[currentStep] : null;
+  const [[ma, mb], [mc, md]] = matrix;
+  const area = Math.abs(det);
 
-  const steps = [
+  const stepDefs = [
     {
-      title: 'Your first transformation',
-      concept: 'A matrix moves every point. Take any point $M \\cdot (x, y)$ and it becomes $\\begin{pmatrix} ax + by \\\\ cx + dy \\end{pmatrix}$ — watch the grid bend as thousands of points move at once!',
+      title: 'Moving the whole plane',
+      concept: 'A transformation moves every point of the plane at once. Grid lines stay straight and evenly spaced, and the origin never moves.',
+      action: 'Click any preset and watch the grid move',
+      check: (c) => !near(c.matrix, [[1, 0], [0, 1]], 0.05),
+      tip: { title: 'Try a preset', tip: 'Each button below moves the plane in a different way. The faint grid shows where things started.', action: 'Watch a grid line: it stays straight the whole time.', presets: ['rotate', 'stretch', 'shear'] },
     },
     {
-      title: 'The matrix columns are destinations',
-      concept: 'The blue arrow $\\hat{\\iota} = (1,0)$ lands at column 1 = $(a, c)$. The green arrow $\\hat{\\jmath} = (0,1)$ lands at column 2 = $(b, d)$. $M = \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$',
+      title: 'Follow î and ĵ',
+      concept: 'Watch the two arrows. The red arrow î starts at $(1, 0)$ and the green arrow ĵ starts at $(0, 1)$. Drag their tips: wherever they land, the whole grid follows.',
+      action: 'Drag the tip of î until it points straight up',
+      check: (c) => Math.abs(c.matrix[0][0]) < 0.15 && c.matrix[1][0] > 0.5,
+    },
+    {
+      title: 'The matrix records where they land',
+      concept: `In $M = \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$ the first column $(a, c)$ is where î lands and the second column $(b, d)$ is where ĵ lands. Right now î lands at $(${fmt(ma)}, ${fmt(mc)})$ and ĵ at $(${fmt(mb)}, ${fmt(md)})$.`,
+      action: 'In the panel, type a matrix that sends î to (2, 0) and keeps ĵ at (0, 1)',
+      check: (c) => near(c.matrix, [[2, 0], [0, 1]]),
+      tip: { title: 'Where to type', tip: 'Matrix M in the right panel: a and c are î (red), b and d are ĵ (green).', action: 'Set a = 2, c = 0, b = 0, d = 1.', presets: ['identity'] },
     },
     {
       title: 'Spinning without stretching',
-      concept: 'A rotation keeps the unit square exactly 1×1 = 1 square unit. det = 1 always. $R(\\theta) = \\begin{pmatrix} \\cos\\theta & -\\sin\\theta \\\\ \\sin\\theta & \\cos\\theta \\end{pmatrix}$',
+      concept: 'A rotation turns î and ĵ by the same angle. The square spins but keeps its size: area stays 1.',
+      action: 'Rotate by 90°, so î points straight up',
+      check: (c) => near(c.matrix, [[0, -1], [1, 0]]),
+      tip: { title: 'Rotation', tip: 'Pick Rotate, then use the angle slider on the canvas.', action: 'At 90°, î points up and ĵ points left.', presets: ['rotate'] },
     },
     {
       title: 'Stretching and flipping',
-      concept: 'Scale horizontally by $s_x$ and vertically by $s_y$. Area changes: $|det| = |s_x \\cdot s_y|$. If $s_x$ or $s_y$ is negative, that axis FLIPS! $S = \\begin{pmatrix} s_x & 0 \\\\ 0 & s_y \\end{pmatrix}$',
+      concept: 'A stretch scales the x direction by $s_x$ and the y direction by $s_y$. A negative number flips that direction.',
+      action: 'Set sx = 2 and sy = −1',
+      check: (c) => near(c.matrix, [[2, 0], [0, -1]]),
+      tip: { title: 'Stretch', tip: 'Pick Stretch, then use the two sliders on the canvas.', action: 'The square becomes 2 wide and is flipped upside down.', presets: ['stretch'] },
     },
     {
       title: 'Slanting without squashing',
-      concept: 'A shear tilts horizontal lines sideways. The square becomes a parallelogram — but area stays EXACTLY 1. det = 1 always. $\\text{Shear}(k) = \\begin{pmatrix} 1 & k \\\\ 0 & 1 \\end{pmatrix}$',
+      concept: 'A shear slides the top of the square sideways. It becomes a slanted parallelogram, but its area stays exactly 1.',
+      action: 'Make a shear with k = 1',
+      check: (c) => near(c.matrix, [[1, 1], [0, 1]]),
+      tip: { title: 'Shear', tip: 'Pick Shear, then use the k slider. ĵ moves sideways while î stays put.', action: 'At k = 1, ĵ lands at (1, 1).', presets: ['shear'] },
     },
     {
-      title: 'The parallelogram IS the determinant',
-      concept: 'The shaded parallelogram between $\\hat{\\iota}$ and $\\hat{\\jmath}$ has area = $|det|$. Drag any entry to watch it grow or shrink. $|M| = ad - bc$',
+      title: 'Mirror flips',
+      concept: 'A reflection flips the plane like a mirror. Look at the order of the arrows: turning from î to ĵ is now clockwise instead of counter-clockwise.',
+      action: 'Flip the plane left ↔ right, so î points left',
+      check: (c) => near(c.matrix, [[-1, 0], [0, 1]]),
+      tip: { title: 'Reflections', tip: 'Three flips: top ↔ bottom, left ↔ right, and across the diagonal line y = x.', action: 'Try all three, then finish on left ↔ right.', presets: ['reflectY', 'reflectX', 'reflectDiag'] },
+    },
+    {
+      title: 'How much area changes',
+      concept: `The shaded square started with area 1. Now its area is ${fmt(area)}, and every shape in the plane grows or shrinks by that same factor. Module 4 names this number the determinant.`,
+      action: 'Drag î and ĵ onto the same line so the area becomes 0',
+      check: (c) => Math.abs(c.det) < 0.02,
+      tip: { title: 'Squash it flat', tip: 'When î and ĵ point along one line, the square has no area left: the whole plane collapses onto that line.', action: 'Drag ĵ onto the line through î.', presets: [] },
     },
     {
       title: 'Two steps in one',
-      concept: 'AB means: apply B first, then apply A. Enable "Compose" to add Matrix B. $AB \\cdot x = A(B(x))$ — one matrix that does both jobs!',
+      concept: 'Turn on Compose to add a second matrix B. In $A \\times B$, B acts first and then A. Press Animate to watch the two stages.',
+      action: 'Turn on Compose and press Animate',
+      check: (c) => c.composePlayed,
+      compose: true,
+      tip: { title: 'Pick a B', tip: 'Use the B presets in the Compose panel, e.g. Rotate 45°.', action: 'Watch the highlights: B first, then A.', presets: [] },
     },
     {
-      title: 'Order matters — a lot!',
-      concept: 'Rotate-then-stretch is DIFFERENT from stretch-then-rotate. AB and BA give completely different results. $AB \\neq BA$ (in general)',
+      title: 'Order matters',
+      concept: 'Doing B and then A usually ends somewhere different from doing A and then B. Switch the order and compare.',
+      action: 'Switch to B × A',
+      check: (c) => c.composeOrder === 'BA',
+      compose: true,
+      tip: { title: 'A clear example', tip: 'Set A to Stretch and B to Rotate 45°, then flip between A × B and B × A.', action: 'The final shapes are different: AB ≠ BA.', presets: ['stretch'] },
     },
     {
-      title: 'Your turn — experiment!',
-      concept: 'You now have full control. Drag any of the four numbers $a, b, c, d$. Try all the presets. $M = \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$',
+      title: 'Your turn: experiment',
+      concept: 'You have full control. Drag î and ĵ, type numbers, or combine presets. Try to predict the result before you look.',
+      compose: true,
+      tip: { title: 'Ideas', tip: 'Rotate then stretch, shear then flip, or squash everything onto a line.', action: 'Before each change, guess where î and ĵ will land.', presets: ['rotate', 'stretch', 'shear', 'identity'] },
     },
   ];
+
+  const steps = useGuidedSteps(stepDefs, currentStep, { matrix, det, composePlayed, composeOrder });
+  const stepDef = stepDefs[currentStep];
+  const quickTip = learnMode ? stepDef.tip : null;
+  const composeAllowed = !learnMode || stepDef.compose;
 
   useEffect(() => {
     setQuickTipVisible(true);
     setActivePresetForTip(null);
-  }, [currentStep]);
+    if (learnMode && !stepDefs[currentStep].compose) setShowCompose(false);
+    // A flattened A (left over from the area step) makes Compose useless: start from a stretch.
+    if (learnMode && stepDefs[currentStep].compose && Math.abs(det) < 0.05) {
+      setScaleX(2);
+      setScaleY(1);
+      applyPreset('stretch', { sx: 2, sy: 1 });
+    }
+    // Only when the step changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStep, learnMode]);
 
   useEffect(() => {
     setAnimationPhase(0);
@@ -179,6 +200,7 @@ export default function TransformationsModule() {
   }, [showCompose, matrix, matrixB, composeOrder]);
 
   const playAnimation = useCallback(() => {
+    setComposePlayed(true);
     setAnimationPhase(1);
     setAnimationProgress(0);
     
@@ -206,7 +228,12 @@ export default function TransformationsModule() {
     requestAnimationFrame(animate);
   }, []);
 
-  const applyPreset = useCallback((preset) => {
+  // Bumped on every change so an older preset animation stops when a newer one starts.
+  const presetAnimRef = useRef(0);
+
+  // opts: { angle, sx, sy, k } override the slider values (sliders pass the new value,
+  // since state has not updated yet); { instant: true } skips the animation.
+  const applyPreset = useCallback((preset, opts = {}) => {
     setSelectedPreset(preset);
     setActivePresetForTip(preset);
     const startMatrix = matrix.map(row => [...row]);
@@ -214,13 +241,20 @@ export default function TransformationsModule() {
 
     switch (preset) {
       case 'identity': targetMatrix = [[1, 0], [0, 1]]; break;
-      case 'rotate': targetMatrix = rotationMatrix(rotationAngle); break;
-      case 'stretch': targetMatrix = scaleMatrix(scaleX, scaleY); break;
-      case 'shear': targetMatrix = shearMatrix(shearK); break;
+      case 'rotate': targetMatrix = rotationMatrix(opts.angle ?? rotationAngle); break;
+      case 'stretch': targetMatrix = scaleMatrix(opts.sx ?? scaleX, opts.sy ?? scaleY); break;
+      case 'shear': targetMatrix = shearMatrix(opts.k ?? shearK); break;
       case 'reflectX': targetMatrix = reflectMatrix('x'); break;
       case 'reflectY': targetMatrix = reflectMatrix('y'); break;
       case 'reflectDiag': targetMatrix = reflectMatrix('y=x'); break;
       default: targetMatrix = [[1, 0], [0, 1]];
+    }
+
+    const token = ++presetAnimRef.current;
+    if (opts.instant) {
+      setMatrix(targetMatrix);
+      setAnimProgress(1);
+      return;
     }
 
     setAnimProgress(0);
@@ -229,6 +263,7 @@ export default function TransformationsModule() {
     const easeInOut = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
     const animate = (now) => {
+      if (token !== presetAnimRef.current) return;
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const eased = easeInOut(progress);
@@ -257,6 +292,7 @@ export default function TransformationsModule() {
   }, []);
 
   const handleMatrixEntryChange = useCallback((row, col, value) => {
+    presetAnimRef.current += 1;
     setMatrix(prev => {
       const newMatrix = prev.map(r => [...r]);
       newMatrix[row][col] = Math.max(-3, Math.min(3, value));
@@ -271,6 +307,19 @@ export default function TransformationsModule() {
       newMatrix[row][col] = Math.max(-3, Math.min(3, value));
       return newMatrix;
     });
+  }, []);
+
+  // Dragging the tip of î (col 0) or ĵ (col 1) on the grid sets that column.
+  const handleBasisDrag = useCallback((col, x, y) => {
+    presetAnimRef.current += 1;
+    const clamp = (v) => Math.max(-3, Math.min(3, v));
+    setMatrix(prev => {
+      const next = prev.map(r => [...r]);
+      next[0][col] = clamp(x);
+      next[1][col] = clamp(y);
+      return next;
+    });
+    setSelectedPreset('custom');
   }, []);
 
   const isDraggingEntry = useRef(false);
@@ -348,7 +397,7 @@ export default function TransformationsModule() {
         <ToolbarSpacer />
 
         {/* Presets */}
-        <div className="hidden lg:flex items-center gap-1 flex-wrap">
+        <div className="flex items-center gap-1 flex-wrap">
           {[
             { key: 'identity', label: 'Identity' },
             { key: 'rotate', label: 'Rotate', tooltip: 'Spins space without stretching' },
@@ -369,7 +418,7 @@ export default function TransformationsModule() {
         {/* Toggles */}
         <div className="flex items-center gap-1.5">
           <ToggleChip active={learnMode} onClick={() => setLearnMode(!learnMode)}>Learn</ToggleChip>
-          <ToggleChip active={showCompose} onClick={() => setShowCompose(!showCompose)}>Compose</ToggleChip>
+          {composeAllowed && <ToggleChip active={showCompose} onClick={() => setShowCompose(!showCompose)}>Compose</ToggleChip>}
         </div>
 
         <IconButton onClick={resetAll} title="Reset All" icon={RotateCcw} />
@@ -425,7 +474,7 @@ export default function TransformationsModule() {
                     zoom={zoom}
                     pan={pan}
                     onZoomChange={handleZoomChange}
-                    onDragEntry={handleDragEntry}
+                    onBasisDrag={handleBasisDrag}
                     interactive={!showCompose && animationPhase === 0}
                     overlayMatrix={showOverlay ? (composeOrder === 'AB' ? matrixB : matrix) : 0}
                     overlayOpacity={showOverlay ? 0.4 : 0}
@@ -438,7 +487,7 @@ export default function TransformationsModule() {
             {selectedPreset === 'rotate' && (
               <div className="absolute top-3 left-3 p-3 rounded-xl max-w-[200px]" style={{ backgroundColor: 'color-mix(in oklch, var(--color-paper) 92%, transparent)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid var(--color-rule)' }}>
                 <div className="text-xs font-semibold mb-2" style={{ color: 'var(--color-ink)' }}>Angle</div>
-                <input type="range" min="0" max="360" value={rotationAngle} onChange={e => { setRotationAngle(parseInt(e.target.value)); applyPreset('rotate'); }} className="w-full h-2 rounded-lg" style={{ accentColor: 'var(--color-accent)' }} />
+                <input type="range" min="0" max="360" value={rotationAngle} onChange={e => { const angle = parseInt(e.target.value); setRotationAngle(angle); applyPreset('rotate', { angle, instant: true }); }} className="w-full h-2 rounded-lg" style={{ accentColor: 'var(--color-accent)' }} />
                 <div className="text-center text-sm font-mono font-semibold mt-1" style={{ color: 'var(--color-accent)' }}>{rotationAngle}°</div>
               </div>
             )}
@@ -449,15 +498,15 @@ export default function TransformationsModule() {
                 <div className="space-y-2">
                   <div>
                     <div className="flex justify-between text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
-                      <span>sx (horizontal)</span><span className="font-mono font-semibold" style={{ color: '#4A90E2' }}>{scaleX.toFixed(1)}</span>
+                      <span>sx (horizontal)</span><span className="font-mono font-semibold" style={{ color: 'var(--color-red)' }}>{scaleX.toFixed(1)}</span>
                     </div>
-                    <input type="range" min="-2" max="3" step="0.1" value={scaleX} onChange={e => { setScaleX(parseFloat(e.target.value)); applyPreset('stretch'); }} className="w-full h-2 rounded-lg" style={{ accentColor: '#4A90E2' }} />
+                    <input type="range" min="-2" max="3" step="0.1" value={scaleX} onChange={e => { const sx = parseFloat(e.target.value); setScaleX(sx); applyPreset('stretch', { sx, instant: true }); }} className="w-full h-2 rounded-lg" style={{ accentColor: 'var(--color-red)' }} />
                   </div>
                   <div>
                     <div className="flex justify-between text-xs mb-1" style={{ color: 'var(--color-muted)' }}>
-                      <span>sy (vertical)</span><span className="font-mono font-semibold" style={{ color: '#7ED321' }}>{scaleY.toFixed(1)}</span>
+                      <span>sy (vertical)</span><span className="font-mono font-semibold" style={{ color: 'var(--color-emerald)' }}>{scaleY.toFixed(1)}</span>
                     </div>
-                    <input type="range" min="-2" max="3" step="0.1" value={scaleY} onChange={e => { setScaleY(parseFloat(e.target.value)); applyPreset('stretch'); }} className="w-full h-2 rounded-lg" style={{ accentColor: '#7ED321' }} />
+                    <input type="range" min="-2" max="3" step="0.1" value={scaleY} onChange={e => { const sy = parseFloat(e.target.value); setScaleY(sy); applyPreset('stretch', { sy, instant: true }); }} className="w-full h-2 rounded-lg" style={{ accentColor: 'var(--color-emerald)' }} />
                   </div>
                 </div>
                 <div className="text-xs text-center mt-2" style={{ color: 'var(--color-muted)' }}>det = {(scaleX * scaleY).toFixed(2)}</div>
@@ -467,7 +516,7 @@ export default function TransformationsModule() {
             {selectedPreset === 'shear' && (
               <div className="absolute top-3 left-3 p-3 rounded-xl max-w-[200px]" style={{ backgroundColor: 'color-mix(in oklch, var(--color-paper) 92%, transparent)', backdropFilter: 'blur(12px)', border: '1px solid var(--color-rule)' }}>
                 <div className="text-xs font-semibold mb-2" style={{ color: 'var(--color-ink)' }}>Shear (k)</div>
-                <input type="range" min="-2" max="2" step="0.1" value={shearK} onChange={e => { setShearK(parseFloat(e.target.value)); applyPreset('shear'); }} className="w-full h-2 rounded-lg" style={{ accentColor: 'var(--color-accent)' }} />
+                <input type="range" min="-2" max="2" step="0.1" value={shearK} onChange={e => { const k = parseFloat(e.target.value); setShearK(k); applyPreset('shear', { k, instant: true }); }} className="w-full h-2 rounded-lg" style={{ accentColor: 'var(--color-accent)' }} />
                 <div className="text-center text-sm font-mono font-semibold mt-1" style={{ color: 'var(--color-accent)' }}>k = {shearK.toFixed(1)}</div>
                 <div className="text-xs text-center mt-1" style={{ color: 'var(--color-muted)' }}>det = 1.00 (area preserved)</div>
               </div>
@@ -536,12 +585,12 @@ export default function TransformationsModule() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                         </svg>
                         <div className={`px-2 py-0.5 rounded-full font-semibold transition-all ${animationPhase === 2 ? 'ring-2 ring-offset-1' : ''}`}
-                          style={{ backgroundColor: 'rgba(126,211,33,0.2)', color: '#4D7C0F', ringColor: '#7ED321' }}>
+                          style={{ backgroundColor: 'rgba(126,211,33,0.2)', color: '#4D7C0F', ringColor: 'var(--color-emerald)' }}>
                           = {composeOrder}
                         </div>
                       </div>
                     </div>
-                    <div className="text-xs font-mono px-2 py-1 rounded-lg" style={{ backgroundColor: Math.abs(detCompose) < 1e-10 ? 'rgba(220,53,69,0.15)' : detCompose > 0 ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: Math.abs(detCompose) < 1e-10 ? '#DC3749' : detCompose > 0 ? '#7ED321' : '#DC3749' }}>
+                    <div className="text-xs font-mono px-2 py-1 rounded-lg" style={{ backgroundColor: Math.abs(detCompose) < 1e-10 ? 'rgba(220,53,69,0.15)' : detCompose > 0 ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: Math.abs(detCompose) < 1e-10 ? '#DC3749' : detCompose > 0 ? 'var(--color-emerald)' : '#DC3749' }}>
                       det = {detCompose.toFixed(2)}
                     </div>
                   </div>
@@ -656,32 +705,32 @@ export default function TransformationsModule() {
                 <PanelTitle className="mb-2">Matrix M</PanelTitle>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex items-center gap-1">
-                    <span className="text-xs font-bold w-4" style={{ color: '#4A90E2' }}>a</span>
+                    <span className="text-xs font-bold w-4" style={{ color: 'var(--color-red)' }}>a</span>
                     <input type="number" step="0.1" value={matrix[0][0].toFixed(2)} onChange={e => handleMatrixEntryChange(0, 0, parseFloat(e.target.value) || 0)}
                       className="flex-1 px-2 py-1.5 text-sm text-center rounded-lg font-mono outline-none"
-                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: '#4A90E2' }} />
+                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: 'var(--color-red)' }} />
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs font-bold w-4" style={{ color: '#7ED321' }}>b</span>
+                    <span className="text-xs font-bold w-4" style={{ color: 'var(--color-emerald)' }}>b</span>
                     <input type="number" step="0.1" value={matrix[0][1].toFixed(2)} onChange={e => handleMatrixEntryChange(0, 1, parseFloat(e.target.value) || 0)}
                       className="flex-1 px-2 py-1.5 text-sm text-center rounded-lg font-mono outline-none"
-                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: '#7ED321' }} />
+                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: 'var(--color-emerald)' }} />
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs font-bold w-4" style={{ color: '#4A90E2' }}>c</span>
+                    <span className="text-xs font-bold w-4" style={{ color: 'var(--color-red)' }}>c</span>
                     <input type="number" step="0.1" value={matrix[1][0].toFixed(2)} onChange={e => handleMatrixEntryChange(1, 0, parseFloat(e.target.value) || 0)}
                       className="flex-1 px-2 py-1.5 text-sm text-center rounded-lg font-mono outline-none"
-                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: '#4A90E2' }} />
+                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: 'var(--color-red)' }} />
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs font-bold w-4" style={{ color: '#7ED321' }}>d</span>
+                    <span className="text-xs font-bold w-4" style={{ color: 'var(--color-emerald)' }}>d</span>
                     <input type="number" step="0.1" value={matrix[1][1].toFixed(2)} onChange={e => handleMatrixEntryChange(1, 1, parseFloat(e.target.value) || 0)}
                       className="flex-1 px-2 py-1.5 text-sm text-center rounded-lg font-mono outline-none"
-                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: '#7ED321' }} />
+                      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color: 'var(--color-emerald)' }} />
                   </div>
                 </div>
                 <div className="text-xs text-center mt-2 flex items-center justify-center gap-1" style={{ color: 'var(--color-muted)' }}>
-                  <span>Drag handles ↑↓ to change values</span>
+                  <span>Or drag the tips of î and ĵ on the grid</span>
                 </div>
               </div>
 
@@ -689,7 +738,7 @@ export default function TransformationsModule() {
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
                 <PanelTitle className="mb-1">Determinant</PanelTitle>
                 <div className="text-center py-2 rounded-xl font-mono font-bold text-lg"
-                  style={{ backgroundColor: Math.abs(det) < 1e-10 ? 'rgba(220,53,69,0.1)' : det > 0 ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: Math.abs(det) < 1e-10 ? '#DC3749' : det > 0 ? '#7ED321' : '#DC3749', border: `2px solid ${Math.abs(det) < 1e-10 ? 'rgba(220,53,69,0.3)' : det > 0 ? 'rgba(126,211,33,0.3)' : 'rgba(220,53,69,0.3)'}` }}>
+                  style={{ backgroundColor: Math.abs(det) < 1e-10 ? 'rgba(220,53,69,0.1)' : det > 0 ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: Math.abs(det) < 1e-10 ? '#DC3749' : det > 0 ? 'var(--color-emerald)' : '#DC3749', border: `2px solid ${Math.abs(det) < 1e-10 ? 'rgba(220,53,69,0.3)' : det > 0 ? 'rgba(126,211,33,0.3)' : 'rgba(220,53,69,0.3)'}` }}>
                   |det| = {Math.abs(det).toFixed(3)}
                 </div>
                 <div className="text-xs text-center mt-2" style={{ color: 'var(--color-muted)' }}>
@@ -708,12 +757,12 @@ export default function TransformationsModule() {
                 <PanelTitle className="mb-2">Basis Vectors</PanelTitle>
                 <div className="space-y-1.5 text-sm font-mono">
                   <div className="flex items-center gap-2 p-1.5 rounded-lg" style={{ backgroundColor: 'var(--color-paper)' }}>
-                    <span className="font-bold" style={{ color: '#4A90E2' }}>î</span>
+                    <span className="font-bold" style={{ color: 'var(--color-red)' }}>î</span>
                     <span style={{ color: 'var(--color-muted)' }}>→</span>
                     <span style={{ color: 'var(--color-ink)' }}>[{matrix[0][0].toFixed(2)}, {matrix[1][0].toFixed(2)}]</span>
                   </div>
                   <div className="flex items-center gap-2 p-1.5 rounded-lg" style={{ backgroundColor: 'var(--color-paper)' }}>
-                    <span className="font-bold" style={{ color: '#7ED321' }}>ĵ</span>
+                    <span className="font-bold" style={{ color: 'var(--color-emerald)' }}>ĵ</span>
                     <span style={{ color: 'var(--color-muted)' }}>→</span>
                     <span style={{ color: 'var(--color-ink)' }}>[{matrix[0][1].toFixed(2)}, {matrix[1][1].toFixed(2)}]</span>
                   </div>
@@ -724,7 +773,7 @@ export default function TransformationsModule() {
               <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--color-paper-2)' }}>
                 <PanelTitle className="mb-1">Invertible</PanelTitle>
                 <div className="text-center py-2 rounded-xl font-semibold"
-                  style={{ backgroundColor: invertible ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: invertible ? '#7ED321' : '#DC3749', border: invertible ? '2px solid rgba(126,211,33,0.3)' : '2px solid rgba(220,53,69,0.3)' }}>
+                  style={{ backgroundColor: invertible ? 'rgba(126,211,33,0.15)' : 'rgba(220,53,69,0.15)', color: invertible ? 'var(--color-emerald)' : '#DC3749', border: invertible ? '2px solid rgba(126,211,33,0.3)' : '2px solid rgba(220,53,69,0.3)' }}>
                   {invertible ? '✓ Yes' : '✗ No'}
                 </div>
               </div>
@@ -734,7 +783,7 @@ export default function TransformationsModule() {
       </div>
 
       {/* Bottom hint bar */}
-      <HintBar hints={['Edit a, b, c, d in sidebar', 'Scroll to zoom', 'Alt+drag to pan', '|det| = area scaling']} />
+      <HintBar hints={['Drag the tips of î and ĵ', 'Type values in the panel', 'Scroll to zoom', 'Alt+drag to pan']} />
     </div>
   );
 }

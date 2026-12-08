@@ -2,6 +2,10 @@ import { useMemo } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
+// Column colours: first column = where î lands (red), second = ĵ (green).
+// Hex versions of --color-red / --color-emerald, since KaTeX \color needs hex.
+const MATRIX_COL_COLORS = ['#b33736', '#00823c'];
+
 export function Math({ tex, block = false, className = '', style = {} }) {
   const html = useMemo(() => {
     try {
@@ -125,7 +129,7 @@ export function MatrixDisplay({ matrix, highlight = null, className = '' }) {
   const getColor = (row, col) => {
     const key = `${row}${col}`;
     if (highlight === key) return 'purple';
-    return col === 0 ? 'blue' : 'green';
+    return col === 0 ? MATRIX_COL_COLORS[0] : MATRIX_COL_COLORS[1];
   };
 
   const fmt = (v) => (typeof v === 'number' ? v.toFixed(2).replace(/\.?0+$/, '') || '0' : v);
@@ -164,7 +168,7 @@ export function Matrix({ matrix, name = 'M', highlight = null }) {
   const getColor = (row, col) => {
     const key = `${row}${col}`;
     if (highlight === key) return 'purple';
-    return col === 0 ? 'blue' : 'green';
+    return col === 0 ? MATRIX_COL_COLORS[0] : MATRIX_COL_COLORS[1];
   };
 
   const fmt = (v) => v.toFixed(2).replace(/\.?0+$/, '') || '0';

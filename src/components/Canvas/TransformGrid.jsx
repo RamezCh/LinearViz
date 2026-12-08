@@ -12,6 +12,7 @@ export default function TransformGrid({
   darkMode = true,
   interactive = false,
   onDragEntry,
+  onBasisDrag,
   dragEntry = null,
   onZoomChange,
   highlightPoint = null,
@@ -23,6 +24,8 @@ export default function TransformGrid({
   const svgRef = useRef(null);
   const [size, setSize] = useState({ w: 900, h: 700 });
   const [hoveredEntry, setHoveredEntry] = useState(null);
+  const [dragCol, setDragCol] = useState(null);
+  const [hoveredTip, setHoveredTip] = useState(null);
   const lastTouchDist = useRef(null);
 
   useEffect(() => {
@@ -46,6 +49,33 @@ export default function TransformGrid({
     x: (cx - size.w / 2 - pan.x) / zoom,
     y: -(cy - size.h / 2 - pan.y) / zoom,
   }), [size.w, size.h, zoom, pan]);
+
+  // Dragging the tip of i-hat (col 0) or j-hat (col 1) sets that matrix column.
+  useEffect(() => {
+    if (dragCol === null || !onBasisDrag) return;
+    const snap = (v) => {
+      const r = Math.round(v * 10) / 10;
+      return Math.abs(r - Math.round(r)) < 0.15 ? Math.round(r) : r;
+    };
+    const move = (e) => {
+      if (!svgRef.current) return;
+      const pt = e.touches ? e.touches[0] : e;
+      const rect = svgRef.current.getBoundingClientRect();
+      const w = fromCanvas(pt.clientX - rect.left, pt.clientY - rect.top);
+      onBasisDrag(dragCol, snap(w.x), snap(w.y));
+    };
+    const up = () => setDragCol(null);
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('touchmove', move, { passive: true });
+    window.addEventListener('touchend', up);
+    return () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('touchmove', move);
+      window.removeEventListener('touchend', up);
+    };
+  }, [dragCol, onBasisDrag, fromCanvas]);
 
   const handleWheel = useCallback((e) => {
     if (!onZoomChange) return;
@@ -304,7 +334,7 @@ export default function TransformGrid({
         <g opacity={overlayOpacity}>
           <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={overlayColor} strokeWidth={3} strokeLinecap="round" />
           <polygon points={`${end.x},${end.y} ${head1.x},${head1.y} ${head2.x},${head2.y}`} fill={overlayColor} />
-          <rect x={midX - 10} y={midY + labelOffset} width={20} height={18} rx={4} fill={darkMode ? 'rgba(30,41,59,0.9)' : 'rgba(255,255,255,0.9)'} />
+          <rect x={midX - 10} y={midY + labelOffset} width={20} height={18} rx={4} fill={'var(--color-paper)'} />
           <text x={midX} y={midY + labelOffset + 12} fill={overlayColor} fontSize={11} fontWeight="700" textAnchor="middle">{label}</text>
         </g>
       );
@@ -410,23 +440,23 @@ export default function TransformGrid({
         <line
           x1={origin.x} y1={origin.y}
           x2={tip.x} y2={tip.y}
-          stroke="#4A90E2"
+          stroke="var(--color-red)"
           strokeWidth={4}
           strokeLinecap="round"
         />
         <polygon
           points={`${tip.x},${tip.y} ${head1.x},${head1.y} ${head2.x},${head2.y}`}
-          fill="#4A90E2"
+          fill="var(--color-red)"
         />
         <rect
           x={midX - 14} y={midY - 22}
           width={28} height={22}
           rx={5}
-          fill={darkMode ? 'rgba(30,41,59,0.95)' : 'rgba(255,255,255,0.95)'}
+          fill={'var(--color-paper)'}
         />
         <text
           x={midX} y={midY - 6}
-          fill="#4A90E2"
+          fill="var(--color-red)"
           fontSize={13}
           fontWeight="700"
           textAnchor="middle"
@@ -474,23 +504,23 @@ export default function TransformGrid({
         <line
           x1={origin.x} y1={origin.y}
           x2={tip.x} y2={tip.y}
-          stroke="#7ED321"
+          stroke="var(--color-emerald)"
           strokeWidth={4}
           strokeLinecap="round"
         />
         <polygon
           points={`${tip.x},${tip.y} ${head1.x},${head1.y} ${head2.x},${head2.y}`}
-          fill="#7ED321"
+          fill="var(--color-emerald)"
         />
         <rect
           x={labelX - 14} y={labelY - 11}
           width={28} height={22}
           rx={5}
-          fill={darkMode ? 'rgba(30,41,59,0.95)' : 'rgba(255,255,255,0.95)'}
+          fill={'var(--color-paper)'}
         />
         <text
           x={labelX} y={labelY + 5}
-          fill="#7ED321"
+          fill="var(--color-emerald)"
           fontSize={13}
           fontWeight="700"
           textAnchor="middle"
@@ -594,7 +624,7 @@ export default function TransformGrid({
               width={60}
               height={24}
               rx={5}
-              fill={darkMode ? 'rgba(30,41,59,0.95)' : 'rgba(255,255,255,0.95)'}
+              fill={'var(--color-paper)'}
             />
             <text
               x={pos.x + 42}
@@ -639,7 +669,7 @@ export default function TransformGrid({
         <text
           x={canvasPos.x}
           y={canvasPos.y + 6}
-          fill={det > 0 ? '#7ED321' : '#DC3749'}
+          fill={det > 0 ? 'var(--color-emerald)' : '#DC3749'}
           fontSize={13}
           fontWeight="700"
           fontFamily="var(--font-mono)"
@@ -725,14 +755,14 @@ export default function TransformGrid({
   }, [interactive, onDragEntry, fromCanvas, matrix]);
 
   const entries = useMemo(() => [
-    { row: 0, col: 0, x: 0, y: 0, label: 'a', color: '#4A90E2' },
-    { row: 0, col: 1, x: 1, y: 0, label: 'b', color: '#7ED321' },
-    { row: 1, col: 0, x: 0, y: 1, label: 'c', color: '#4A90E2' },
-    { row: 1, col: 1, x: 1, y: 1, label: 'd', color: '#7ED321' },
+    { row: 0, col: 0, x: 0, y: 0, label: 'a', color: 'var(--color-red)' },
+    { row: 0, col: 1, x: 1, y: 0, label: 'b', color: 'var(--color-emerald)' },
+    { row: 1, col: 0, x: 0, y: 1, label: 'c', color: 'var(--color-red)' },
+    { row: 1, col: 1, x: 1, y: 1, label: 'd', color: 'var(--color-emerald)' },
   ], []);
 
   const entryHitAreas = useMemo(() => {
-    if (!interactive) return null;
+    if (!interactive || !onDragEntry) return null;
 
     const zoomFactor = Math.max(0.92, Math.min(1.08, 100 / zoom));
     const baseRadius = Math.round(14 * zoomFactor);
@@ -763,7 +793,7 @@ export default function TransformGrid({
                 cx={0}
                 cy={0}
                 r={baseRadius}
-                fill={darkMode ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.95)'}
+                fill={'var(--color-paper)'}
                 stroke={entry.color}
                 strokeWidth={strokeWidth}
                 style={{ transition: 'r 0.15s ease' }}
@@ -786,6 +816,38 @@ export default function TransformGrid({
       </g>
     );
   }, [interactive, entries, toCanvas, hoveredEntry, zoom, matrix, onDragEntry, darkMode]);
+
+  const basisHandles = useMemo(() => {
+    if (!interactive || !onBasisDrag || !showBasis) return null;
+    const tips = [
+      { col: 0, x: matrix[0][0], y: matrix[1][0], color: 'var(--color-red)', name: 'î' },
+      { col: 1, x: matrix[0][1], y: matrix[1][1], color: 'var(--color-emerald)', name: 'ĵ' },
+    ];
+    return (
+      <g className="basis-handles">
+        {tips.map(t => {
+          const p = toCanvas(t.x, t.y);
+          const active = dragCol === t.col || hoveredTip === t.col;
+          return (
+            <g
+              key={t.col}
+              style={{ cursor: dragCol === t.col ? 'grabbing' : 'grab' }}
+              onMouseEnter={() => setHoveredTip(t.col)}
+              onMouseLeave={() => setHoveredTip(null)}
+              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setDragCol(t.col); }}
+              onTouchStart={(e) => { e.stopPropagation(); setDragCol(t.col); }}
+              aria-label={`Drag ${t.name}`}
+            >
+              <circle cx={p.x} cy={p.y} r={22} fill="transparent" />
+              <circle cx={p.x} cy={p.y} r={active ? 10 : 8} fill="var(--color-paper)" stroke={t.color} strokeWidth={3}
+                style={{ transition: 'r 0.12s ease' }} />
+              <circle cx={p.x} cy={p.y} r={3} fill={t.color} />
+            </g>
+          );
+        })}
+      </g>
+    );
+  }, [interactive, onBasisDrag, showBasis, matrix, toCanvas, dragCol, hoveredTip]);
 
   return (
     <svg
@@ -814,6 +876,7 @@ export default function TransformGrid({
       {determinantLabel}
       {detZeroWarning}
       {entryHitAreas}
+      {basisHandles}
     </svg>
   );
 }

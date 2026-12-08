@@ -7,3 +7,5 @@ export { default as HintBar } from './HintBar';
 export { LessonToolbar, ToolbarSpacer, ToolbarReadout } from './LessonToolbar';
 export { PlaneGrid, PlaneAxes, Arrow } from './plane';
 export { usePlane } from './usePlane';
+export { useGuidedSteps } from './useGuidedSteps';
+export { useAnimationClock, stage } from './useAnimationClock';
