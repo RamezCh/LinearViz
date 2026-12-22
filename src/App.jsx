@@ -10,13 +10,13 @@ import { modules } from './data/modules';
 const ModuleComponents = {
   1: lazy(() => import('./modules/01-vectors/VectorsModule')),
   2: lazy(() => import('./modules/02-span/SpanModule')),
-  3: lazy(() => import('./modules/02-transformations/TransformationsModule')),
-  4: lazy(() => import('./modules/03-matrix-ops/MatrixOpsModule')),
-  5: lazy(() => import('./modules/04-determinants/DeterminantsModule')),
-  6: lazy(() => import('./modules/05-systems/SystemsModule')),
-  7: lazy(() => import('./modules/08-orthogonality/OrthogonalityModule')),
-  8: lazy(() => import('./modules/07-eigenvalues/EigenvaluesModule')),
-  9: lazy(() => import('./modules/09-svd/SVDModule')),
+  3: lazy(() => import('./modules/03-transformations/TransformationsModule')),
+  4: lazy(() => import('./modules/04-matrices/MatricesModule')),
+  5: lazy(() => import('./modules/05-determinants/DeterminantsLesson')),
+  6: lazy(() => import('./modules/06-systems/SystemsLesson')),
+  7: lazy(() => import('./modules/07-projections/ProjectionsLesson')),
+  8: lazy(() => import('./modules/08-eigenvectors/EigenvectorsLesson')),
+  9: lazy(() => import('./modules/09-svd/SVDLesson')),
 };
 
 function LoadingState() {
