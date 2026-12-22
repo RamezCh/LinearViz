@@ -22,14 +22,14 @@ const itemVariants = {
 };
 
 const bridgeData = {
-  '1-2': { concept: 'Basis vectors î and ĵ', connection: 'A matrix records where î and ĵ land', keyInsight: 'Move two arrows → move the whole plane' },
-  '2-3': { concept: 'Two moves in a row', connection: 'Matrix multiplication chains transformations', keyInsight: 'AB = apply B first, then A' },
-  '3-4': { concept: 'How much area changes', connection: 'The determinant measures the area scale of a matrix', keyInsight: '|det| = area scale factor' },
-  '4-5': { concept: 'Reversible transformations', connection: 'A non-zero determinant means exactly one solution', keyInsight: 'det ≠ 0 → x = A⁻¹b' },
-  '5-6': { concept: 'Which targets can we reach?', connection: 'Ax = b is solvable when b is in the span of the columns', keyInsight: 'Solvable ↔ b is in the span' },
-  '6-7': { concept: 'Directions that stay put', connection: 'Some vectors stay on their own line when transformed', keyInsight: 'Av = λv' },
-  '7-8': { concept: 'Perpendicular directions', connection: 'Projections drop a perpendicular to find the closest point', keyInsight: 'Shadow onto a line' },
-  '8-9': { concept: 'Orthogonal bases power', connection: 'SVD uses orthogonal bases on both sides', keyInsight: 'A = UΣVᵀ' },
+  '1-2': { concept: 'Scaling and adding', connection: 'Combine scaled vectors to reach new points', keyInsight: 'c₁v + c₂w reaches the whole span' },
+  '2-3': { concept: 'Basis vectors î and ĵ', connection: 'A matrix records where î and ĵ land', keyInsight: 'Move two arrows → move the whole plane' },
+  '3-4': { concept: 'Two moves in a row', connection: 'Matrix multiplication chains transformations', keyInsight: 'AB = apply B first, then A' },
+  '4-5': { concept: 'How much area changes', connection: 'The determinant measures the area scale of a matrix', keyInsight: '|det| = area scale factor' },
+  '5-6': { concept: 'Reversible transformations', connection: 'A non-zero determinant means exactly one solution', keyInsight: 'det ≠ 0 → x = A⁻¹b' },
+  '6-7': { concept: 'Closest instead of exact', connection: 'When b is out of reach, project it onto what you can reach', keyInsight: 'Shadow onto a line' },
+  '7-8': { concept: 'Directions that stay put', connection: 'Some vectors keep their direction under a matrix', keyInsight: 'Av = λv' },
+  '8-9': { concept: 'Perpendicular directions for any matrix', connection: 'SVD finds perpendicular input and output directions', keyInsight: 'A = UΣVᵀ' },
 };
 
 export default function ConceptBridgePanel({ isOpen, onClose, currentModule }) {

@@ -67,13 +67,13 @@ const notationCategories = [
 
 const moduleMap = {
   'Vectors': '01',
-  'Matrices': '03',
-  'Transformations': '02',
-  'Determinants': '04',
-  'Systems': '05',
-  'Vector Spaces': '06',
-  'Eigenvalues': '07',
-  'Orthogonality': '08',
+  'Vector Spaces': '02',
+  'Transformations': '03',
+  'Matrices': '04',
+  'Determinants': '05',
+  'Systems': '06',
+  'Orthogonality': '07',
+  'Eigenvalues': '08',
   'SVD': '09',
 };
 

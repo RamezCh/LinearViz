@@ -64,3 +64,69 @@ export function Arrow({ from, to, color, width = 3, dashed = false, minLength = 
     </g>
   );
 }
+
+// A vector drawn from `from` (world coords, default origin) to `to`,
+// with a bold name at the tip and optional small coordinates under it.
+export function VectorArrow({ plane, to, from = [0, 0], color, label, showCoords = false, width = 3, dashed = false, labelOffset = [14, 0] }) {
+  const a = plane.toCanvas(from[0], from[1]);
+  const b = plane.toCanvas(to[0], to[1]);
+  const fmt = (n) => (Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : n.toFixed(1));
+  return (
+    <g>
+      <Arrow from={a} to={b} color={color} width={width} dashed={dashed} />
+      {label && (
+        <text x={b.x + labelOffset[0]} y={b.y + labelOffset[1]} fill={color} fontSize="13" fontWeight="700"
+          fontFamily="var(--font-mono)" dominantBaseline="middle">{label}</text>
+      )}
+      {showCoords && (
+        <text x={b.x + labelOffset[0]} y={b.y + labelOffset[1] + 15} fill="var(--color-muted)" fontSize="9"
+          fontFamily="var(--font-mono)" dominantBaseline="middle">
+          ({fmt(to[0] - from[0])}, {fmt(to[1] - from[1])})
+        </text>
+      )}
+    </g>
+  );
+}
+
+// A round grab handle drawn at a vector tip, to show it can be dragged.
+export function DragHandle({ plane, at, color, active = false }) {
+  const p = plane.toCanvas(at[0], at[1]);
+  return (
+    <g pointerEvents="none">
+      <circle cx={p.x} cy={p.y} r={active ? 9 : 7} fill="var(--color-paper)" stroke={color} strokeWidth="2.5" />
+      <circle cx={p.x} cy={p.y} r={2.5} fill={color} />
+    </g>
+  );
+}
+
+// Grid lines after applying `matrix` (2x2) to the plane, so learners see how
+// the whole grid moves. Draw <PlaneGrid> underneath as the faint "before".
+export function TransformedGrid({ plane, matrix, color = 'var(--color-accent)', opacity = 0.35, extent = 8 }) {
+  const [[a, b], [c, d]] = matrix;
+  const map = (x, y) => plane.toCanvas(a * x + b * y, c * x + d * y);
+  const lines = [];
+  for (let i = -extent; i <= extent; i++) {
+    const v1 = map(i, -extent), v2 = map(i, extent);
+    const h1 = map(-extent, i), h2 = map(extent, i);
+    const axis = i === 0;
+    lines.push(<line key={`tv${i}`} x1={v1.x} y1={v1.y} x2={v2.x} y2={v2.y} stroke={color} strokeWidth={axis ? 1.6 : 1} strokeOpacity={axis ? opacity * 1.8 : opacity} />);
+    lines.push(<line key={`th${i}`} x1={h1.x} y1={h1.y} x2={h2.x} y2={h2.y} stroke={color} strokeWidth={axis ? 1.6 : 1} strokeOpacity={axis ? opacity * 1.8 : opacity} />);
+  }
+  return <g>{lines}</g>;
+}
+
+// Filled polygon from world-coordinate points.
+export function WorldPolygon({ plane, points, fill, stroke, fillOpacity = 0.15, strokeWidth = 1.5, dashed = false }) {
+  const pts = points.map(([x, y]) => { const p = plane.toCanvas(x, y); return `${p.x},${p.y}`; }).join(' ');
+  return <polygon points={pts} fill={fill} fillOpacity={fillOpacity} stroke={stroke ?? fill} strokeWidth={strokeWidth} strokeDasharray={dashed ? '6 4' : undefined} />;
+}
+
+// A full-width faint line through the origin in direction `dir` (world).
+export function LineThrough({ plane, dir, point = [0, 0], color = 'var(--color-neutral)', opacity = 0.5, dashed = true, width = 1.2 }) {
+  const len = Math.hypot(dir[0], dir[1]);
+  if (len < 1e-9) return null;
+  const k = 60 / len;
+  const p1 = plane.toCanvas(point[0] - dir[0] * k, point[1] - dir[1] * k);
+  const p2 = plane.toCanvas(point[0] + dir[0] * k, point[1] + dir[1] * k);
+  return <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={color} strokeOpacity={opacity} strokeWidth={width} strokeDasharray={dashed ? '5 5' : undefined} />;
+}

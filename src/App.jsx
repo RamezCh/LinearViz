@@ -9,13 +9,13 @@ import { modules } from './data/modules';
 
 const ModuleComponents = {
   1: lazy(() => import('./modules/01-vectors/VectorsModule')),
-  2: lazy(() => import('./modules/02-transformations/TransformationsModule')),
-  3: lazy(() => import('./modules/03-matrix-ops/MatrixOpsModule')),
-  4: lazy(() => import('./modules/04-determinants/DeterminantsModule')),
-  5: lazy(() => import('./modules/05-systems/SystemsModule')),
-  6: lazy(() => import('./modules/06-vector-spaces/VectorSpacesModule')),
-  7: lazy(() => import('./modules/07-eigenvalues/EigenvaluesModule')),
-  8: lazy(() => import('./modules/08-orthogonality/OrthogonalityModule')),
+  2: lazy(() => import('./modules/02-span/SpanModule')),
+  3: lazy(() => import('./modules/02-transformations/TransformationsModule')),
+  4: lazy(() => import('./modules/03-matrix-ops/MatrixOpsModule')),
+  5: lazy(() => import('./modules/04-determinants/DeterminantsModule')),
+  6: lazy(() => import('./modules/05-systems/SystemsModule')),
+  7: lazy(() => import('./modules/08-orthogonality/OrthogonalityModule')),
+  8: lazy(() => import('./modules/07-eigenvalues/EigenvaluesModule')),
   9: lazy(() => import('./modules/09-svd/SVDModule')),
 };
 

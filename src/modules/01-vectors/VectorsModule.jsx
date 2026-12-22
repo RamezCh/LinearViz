@@ -3,20 +3,40 @@
  */
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { Plus, Trash2, ZoomIn, ZoomOut, RotateCcw, Move, Edit3, Check, X } from 'lucide-react';
-import CompletionToggle from '../../components/UI/CompletionToggle';
 import { magnitude, dotProduct, angleBetween } from '../../utils/linalg';
 import { VectorDisplay } from '../../components/UI/Math';
 import {
   StepCard, IconButton, ToggleChip, PanelTitle, HintBar,
   LessonToolbar, ToolbarSpacer, ToolbarReadout,
   usePlane, PlaneGrid, PlaneAxes, Arrow,
-  useGuidedSteps, useAnimationClock, stage,
+  useGuidedSteps, useAnimationClock, stage, ModuleQuiz,
 } from '../../components/Lesson';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
+const QUIZ = [
+  {
+    q: 'How long is the vector $(3, 4)$?',
+    options: ['$7$', '$5$', '$12$', '$\\sqrt{7}$'],
+    answer: 1,
+    why: '$\\sqrt{3^2 + 4^2} = \\sqrt{25} = 5$.',
+  },
+  {
+    q: 'What is $(1, 2) + (3, -1)$?',
+    options: ['$(4, 1)$', '$(3, -2)$', '$(4, 3)$', '$(2, 1)$'],
+    answer: 0,
+    why: 'Add the matching numbers: $(1 + 3,\\ 2 - 1) = (4, 1)$.',
+  },
+  {
+    q: 'Two non-zero vectors have a dot product of $0$. What does that tell you?',
+    options: ['They point the same way', 'They are perpendicular', 'They have the same length', 'One of them is zero'],
+    answer: 1,
+    why: 'The dot product is 0 exactly when the angle between them is $90^\\circ$.',
+  },
+];
+
 const GRID_EXTENT = 6;
 const INITIAL_A = [3, 2];
 const INITIAL_B = [1, -1];
@@ -38,6 +58,7 @@ export default function VectorsModule() {
   const [showSum, setShowSum] = useState(true);
   const [showAngle, setShowAngle] = useState(true);
   const [learnMode, setLearnMode] = useState(true);
+  const [quizOpen, setQuizOpen] = useState(false);
   const [dragging, setDragging] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
@@ -631,7 +652,7 @@ export default function VectorsModule() {
   };
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
+    <div className="h-full flex flex-col overflow-hidden relative">
       {/* Top Control Bar */}
       <LessonToolbar>
         <div className="flex items-center gap-1">
@@ -710,7 +731,7 @@ export default function VectorsModule() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
         {/* Guided Learning Card */}
-        {learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} />}
+        {learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} onFinish={() => setQuizOpen(true)} />}
 
         {/* Canvas + Right Panel */}
         <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -1155,9 +1176,8 @@ export default function VectorsModule() {
       </div>
 
       {/* Bottom hint bar */}
-      <HintBar hints={['Drag tip to move', 'Scroll to zoom', 'Alt+drag to pan', 'Click ✏ to rename']}>
-        <CompletionToggle />
-      </HintBar>
+      <HintBar hints={['Drag tip to move', 'Scroll to zoom', 'Alt+drag to pan', 'Click ✏ to rename']} />
+      {quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
     </div>
   );
 }

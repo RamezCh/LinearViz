@@ -186,6 +186,29 @@ export const useStore = create(
     }),
     {
       name: 'linearvis-storage',
+      // v1 reordered the curriculum (span moved to 2, etc.). Move saved progress
+      // to each module's new number so nobody loses what they completed.
+      version: 1,
+      migrate: (persisted, version) => {
+        if (!persisted || version >= 1) return persisted;
+        const OLD_TO_NEW = { 1: 1, 2: 3, 3: 4, 4: 5, 5: 6, 6: 2, 7: 8, 8: 7, 9: 9 };
+        const remap = (obj = {}) => Object.fromEntries(
+          Object.entries(obj).map(([k, v]) => [OLD_TO_NEW[k] ?? k, v])
+        );
+        const moduleProgress = remap(persisted.moduleProgress);
+        const unlocked = remap(persisted.unlockedModules);
+        // Unlocking is sequential: everything up to the furthest unlocked module stays open.
+        const furthest = Math.max(1, ...Object.keys(unlocked).filter(k => unlocked[k]).map(Number));
+        const unlockedModules = Object.fromEntries(
+          Array.from({ length: 9 }, (_, i) => [i + 1, i + 1 <= furthest])
+        );
+        return {
+          ...persisted,
+          moduleProgress,
+          unlockedModules,
+          currentModule: OLD_TO_NEW[persisted.currentModule] ?? 1,
+        };
+      },
       partialize: (state) => ({
         currentModule: state.currentModule,
         moduleProgress: state.moduleProgress,

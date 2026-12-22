@@ -4,7 +4,7 @@ import TransformGrid from '../../components/Canvas/TransformGrid';
 import { Matrix } from '../../components/UI/Math';
 import {
   StepCard, QuickTip, IconButton, ToggleChip, PanelTitle, HintBar,
-  LessonToolbar, ToolbarSpacer, ToolbarReadout, useGuidedSteps,
+  LessonToolbar, ToolbarSpacer, ToolbarReadout, useGuidedSteps, ModuleQuiz,
 } from '../../components/Lesson';
 import {
   rotationMatrix, scaleMatrix, shearMatrix, reflectMatrix,
@@ -20,6 +20,27 @@ const PRESET_LABELS = {
   reflectX: 'Flip ↑↓', reflectY: 'Flip ←→', reflectDiag: 'Flip ↔',
 };
 const STEP_GRADIENT = 'linear-gradient(to right, rgba(99,102,241,0.06), rgba(139,92,246,0.06))';
+
+const QUIZ = [
+  {
+    q: 'A matrix sends $\\hat{\\imath}$ to $(2, 0)$ and $\\hat{\\jmath}$ to $(1, 3)$. Which matrix is it?',
+    options: ['$\\begin{pmatrix} 2 & 1 \\\\ 0 & 3 \\end{pmatrix}$', '$\\begin{pmatrix} 2 & 0 \\\\ 1 & 3 \\end{pmatrix}$', '$\\begin{pmatrix} 1 & 2 \\\\ 3 & 0 \\end{pmatrix}$', '$\\begin{pmatrix} 2 & 3 \\\\ 0 & 1 \\end{pmatrix}$'],
+    answer: 0,
+    why: 'The columns are where $\\hat{\\imath}$ and $\\hat{\\jmath}$ land: first column $(2, 0)$, second column $(1, 3)$.',
+  },
+  {
+    q: 'What does a rotation do to areas?',
+    options: ['Doubles them', 'Keeps them the same', 'Makes them zero', 'Makes them negative'],
+    answer: 1,
+    why: 'A rotation spins the plane without stretching it, so every area stays the same.',
+  },
+  {
+    q: 'In $A \\times B$, which transformation happens first?',
+    options: ['$A$', '$B$', 'Both at once', 'It depends on the numbers'],
+    answer: 1,
+    why: '$AB\\,x = A(Bx)$: $B$ acts on $x$ first, then $A$.',
+  },
+];
 
 // True when matrix m matches target t entry by entry (within tol).
 const near = (m, t, tol = 0.02) => m.every((row, i) => row.every((v, j) => Math.abs(v - t[i][j]) < tol));
@@ -50,6 +71,7 @@ export default function TransformationsModule() {
 
   const [quickTipVisible, setQuickTipVisible] = useState(true);
   const [composePlayed, setComposePlayed] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
   const [activePresetForTip, setActivePresetForTip] = useState(null);
 
   const canvasRef = useRef(null);
@@ -382,7 +404,7 @@ export default function TransformationsModule() {
   }, []);
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
+    <div className="h-full flex flex-col overflow-hidden relative">
       {/* Top Control Bar */}
       <LessonToolbar>
         {/* Zoom */}
@@ -428,7 +450,7 @@ export default function TransformationsModule() {
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
         {/* Step Panel */}
         {learnMode && (
-          <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} gradient={STEP_GRADIENT}>
+          <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} gradient={STEP_GRADIENT} onFinish={() => setQuizOpen(true)}>
             <QuickTip
               tip={quickTip && { ...quickTip, presets: quickTip.presets.map(key => ({ key, label: PRESET_LABELS[key] })) }}
               visible={quickTipVisible}
@@ -784,6 +806,7 @@ export default function TransformationsModule() {
 
       {/* Bottom hint bar */}
       <HintBar hints={['Drag the tips of î and ĵ', 'Type values in the panel', 'Scroll to zoom', 'Alt+drag to pan']} />
+      {quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
     </div>
   );
 }

@@ -12,8 +12,9 @@ const DEFAULT_GRADIENT = 'linear-gradient(to right, rgba(75,150,200,0.06), rgba(
  *   done   - true / false once the lesson checks the action; the action
  *            line only shows when `done` is set, and gets a tick when true
  * `children` render under the bar (e.g. a <QuickTip />).
+ * `onFinish` adds a button on the last step (e.g. to open the module quiz).
  */
-export default function StepCard({ steps, current, onChange, gradient = DEFAULT_GRADIENT, children }) {
+export default function StepCard({ steps, current, onChange, gradient = DEFAULT_GRADIENT, onFinish, finishLabel = 'Quiz', children }) {
   const step = steps[current];
   if (!step) return null;
   const hasPrev = current > 0;
@@ -101,6 +102,15 @@ export default function StepCard({ steps, current, onChange, gradient = DEFAULT_
           >
             <ChevronRight className="w-4 h-4" />
           </button>
+          {!hasNext && onFinish && (
+            <button
+              onClick={onFinish}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold ${step.done !== false ? 'lesson-next-ready' : ''}`}
+              style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' }}
+            >
+              {finishLabel}
+            </button>
+          )}
         </div>
       </div>
       {children}
