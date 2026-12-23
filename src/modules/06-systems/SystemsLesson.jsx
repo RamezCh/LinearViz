@@ -135,7 +135,7 @@ export default function SystemsLesson() {
     {
       title: 'The column picture',
       concept: 'The same two equations can be written as one: $A\\mathbf{x} = \\mathbf{b}$, where bold $\\mathbf{x}$ holds both unknowns $(x, y)$. The numbers in front of $x$ form column 1, those in front of $y$ form column 2. Solving means finding how many of each add up to $\\mathbf{b}$, the recipe question from module 2.',
-      action: 'Drag b (amber) and watch the recipe (x, y) change',
+      action: 'Drag b (orange) and watch the recipe (x, y) change',
       check: (s) => !nearVec(s.bVec, [EQ1.c, EQ2.c]),
       mode: 'columns',
     },
@@ -211,7 +211,7 @@ export default function SystemsLesson() {
       toolbar={<LessonTopBar plane={plane} learnMode={learnMode} onToggleLearn={() => setLearnMode(v => !v)} onReset={resetAll} />}
       step={learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} onFinish={() => setQuizOpen(true)} />}
       overlay={quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
-      hints={<HintBar hints={def.mode === 'columns' ? ['Drag b (amber)', 'Scroll to zoom'] : def.mode === 'inverse' ? ['Press Play', 'Scroll to zoom'] : ['Drag the point', ...(def.edit ? ['Type numbers in the panel'] : []), 'Scroll to zoom']} />}
+      hints={<HintBar hints={def.mode === 'columns' ? ['Drag b (orange)', 'Scroll to zoom'] : def.mode === 'inverse' ? ['Press Play', 'Scroll to zoom'] : ['Drag the point', ...(def.edit ? ['Type numbers in the panel'] : []), 'Scroll to zoom']} />}
       panel={<>
         {def.mode !== 'inverse' && <PanelCard title="Equations">
           <div className="space-y-1.5 text-sm font-mono">
@@ -295,7 +295,7 @@ export default function SystemsLesson() {
         )}
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         {def.mode === 'inverse' && <TransformedGrid plane={plane} matrix={gridM} color={PURPLE} opacity={0.35} />}
         <PlaneAxes plane={plane} showOriginLabel={false} />
@@ -308,15 +308,9 @@ export default function SystemsLesson() {
               const s = plane.toCanvas(sol[0], sol[1]);
               return <circle cx={s.x} cy={s.y} r={5} fill="none" stroke="var(--color-neutral)" strokeWidth={1.5} strokeDasharray="3 2" />;
             })()}
-            {(() => {
-              const s = plane.toCanvas(P[0], P[1]);
-              return (
-                <g>
-                  <circle cx={s.x} cy={s.y} r={drag.dragging === 'P' ? 10 : 8} fill={pColor} stroke="var(--color-paper)" strokeWidth={2} />
-                  <text x={s.x + 12} y={s.y - 10} fontSize="12" fontWeight="700" fontFamily="var(--font-mono)" fill={pColor}>({fmt(P[0])}, {fmt(P[1])})</text>
-                </g>
-              );
-            })()}
+            <DragHandle plane={plane} at={P} color={pColor} drag={drag} id="P" label="Point" />
+            <text x={plane.toCanvas(P[0], P[1]).x + 14} y={plane.toCanvas(P[0], P[1]).y - 14} fontSize="13" fontWeight="700" fontFamily="var(--font-mono)" fill={pColor}
+              stroke="var(--color-paper)" strokeWidth="4" strokeLinejoin="round" paintOrder="stroke" pointerEvents="none">({fmt(P[0])}, {fmt(P[1])})</text>
           </g>
         )}
 
@@ -331,7 +325,7 @@ export default function SystemsLesson() {
               </g>
             )}
             <VectorArrow plane={plane} to={bVec} color={AMBER} width={4} label="b" showCoords />
-            <DragHandle plane={plane} at={bVec} color={AMBER} active={drag.dragging === 'b'} />
+            <DragHandle plane={plane} at={bVec} color={AMBER} drag={drag} id="b" />
           </g>
         )}
 

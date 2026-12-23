@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import { InlineText } from '../UI/Math';
 
@@ -14,6 +15,41 @@ const DEFAULT_GRADIENT = 'linear-gradient(to right, rgba(75,150,200,0.06), rgba(
  * `onFinish` adds a button on the last step (e.g. to open the module quiz).
  */
 export default function StepCard({ steps, current, onChange, gradient = DEFAULT_GRADIENT, onFinish, finishLabel = 'Take the quiz', children }) {
+  // ← and → move between steps, unless the key is already moving a vector or a slider.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.target.tagName === 'INPUT') return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const next = current + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
+      if (next !== current && steps[next]) onChange(next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // The numbers in the text change while the learner drags. If that wrapped the text
+  // onto an extra line, the canvas would shift under the pointer. So keep a spare line
+  // when the last one is nearly full, and never shrink while the step is open.
+  const text = useRef(null);
+  useLayoutEffect(() => {
+    const p = text.current;
+    if (!p) return;
+    p.style.minHeight = '';
+    if (!/\$[^$]*\d[^$]*\$/.test(steps[current].concept)) return; // no numbers in it
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const box = p.getBoundingClientRect();
+    const end = Math.max(...[...range.getClientRects()].filter(r => r.bottom > box.bottom - 12).map(r => r.right), box.left);
+    const spare = box.right - end < 120 ? parseFloat(getComputedStyle(p).lineHeight) : 0;
+    p.style.minHeight = `${p.offsetHeight + spare}px`;
+    // Only when the step opens, not on every change of its text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
+  useLayoutEffect(() => {
+    const p = text.current;
+    if (p?.style.minHeight && p.offsetHeight > parseFloat(p.style.minHeight)) p.style.minHeight = `${p.offsetHeight}px`;
+  });
+
   const step = steps[current];
   if (!step) return null;
   const hasPrev = current > 0;
@@ -34,20 +70,21 @@ export default function StepCard({ steps, current, onChange, gradient = DEFAULT_
           >
             {current + 1}
           </div>
-          <span className="text-xs font-semibold" style={{ color: 'var(--color-muted)', fontFamily: 'var(--font-mono)' }}>
+          <span className="text-xs font-semibold" style={{ color: 'var(--color-neutral)', fontFamily: 'var(--font-mono)' }}>
             / {steps.length}
           </span>
         </div>
 
-        <div className="order-3 md:order-none basis-full md:basis-0 flex-1 min-w-0" aria-live="polite">
-          <h3 className="text-base font-bold mb-0.5" style={{ color: 'var(--color-ink)', fontFamily: 'var(--font-display)' }}>
+        <div className="order-3 md:order-none basis-full md:basis-0 flex-1 min-w-0">
+          <h2 className="text-base font-bold mb-0.5" style={{ color: 'var(--color-ink)', fontFamily: 'var(--font-display)' }}>
             {step.title}
-          </h3>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)', maxWidth: '52rem' }}>
+          </h2>
+          <p ref={text} className="text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)', maxWidth: '52rem' }}>
             <InlineText text={step.concept} />
           </p>
           {step.action && step.done !== undefined && (
             <div
+              role="status"
               className="mt-1.5 inline-flex items-center gap-2 text-sm font-semibold px-2.5 py-1 rounded-lg"
               style={{
                 color: step.done ? 'var(--color-emerald)' : 'var(--color-ink)',
@@ -65,7 +102,7 @@ export default function StepCard({ steps, current, onChange, gradient = DEFAULT_
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
-          <button onClick={() => onChange(current - 1)} disabled={!hasPrev} aria-label="Previous step" title="Previous step"
+          <button onClick={() => onChange(current - 1)} disabled={!hasPrev} aria-label="Previous step" title="Previous step (←)"
             className="px-2.5 py-1.5 rounded-lg" style={arrow(hasPrev, false)}>
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -85,7 +122,7 @@ export default function StepCard({ steps, current, onChange, gradient = DEFAULT_
           </div>
 
           {hasNext || !onFinish ? (
-            <button onClick={() => onChange(current + 1)} disabled={!hasNext} aria-label="Next step" title="Next step"
+            <button onClick={() => onChange(current + 1)} disabled={!hasNext} aria-label="Next step" title="Next step (→)"
               className={`px-2.5 py-1.5 rounded-lg ${hasNext && step.done ? 'lesson-next-ready' : ''}`} style={arrow(hasNext, true)}>
               <ChevronRight className="w-4 h-4" />
             </button>

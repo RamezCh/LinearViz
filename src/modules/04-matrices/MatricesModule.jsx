@@ -93,7 +93,7 @@ export default function MatricesModule() {
     {
       title: 'Row times column',
       concept: 'On paper you compute each entry with a row: multiply the row by $v$ entry by entry and add. Row 1 gives the first number of $Mv$, row 2 the second.',
-      action: 'Drag v until Mv lands on the amber ring at (2, 4)',
+      action: 'Drag v until Mv lands on the orange ring at (2, 4)',
       check: (s) => nearVec(s.Mv, ROW_TARGET),
       mode: 'vector',
       target: true,
@@ -242,7 +242,7 @@ export default function MatricesModule() {
         </PanelCard>
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         {vectorMode ? (
           <g>
@@ -259,7 +259,7 @@ export default function MatricesModule() {
             <VectorArrow plane={plane} from={xc1} to={Mv} color={GREEN} width={2.5} dashed />
             <VectorArrow plane={plane} to={v} color="var(--color-neutral)" label="v" showCoords />
             <VectorArrow plane={plane} to={Mv} color={PURPLE} width={4} label="Mv" showCoords />
-            <DragHandle plane={plane} at={v} color="var(--color-neutral)" active={drag.dragging === 'v'} />
+            <DragHandle plane={plane} at={v} color="var(--color-neutral)" drag={drag} id="v" />
           </g>
         ) : (
           <g>

@@ -317,7 +317,7 @@ export default function TransformationsModule() {
         )}
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         <TransformedGrid plane={plane} matrix={shown} color="var(--color-accent-2)" opacity={0.35} />
         <PlaneAxes plane={plane} showOriginLabel={false} />
@@ -330,8 +330,8 @@ export default function TransformationsModule() {
         )}
         <VectorArrow plane={plane} to={iTip} color={RED} width={4} label="î" />
         <VectorArrow plane={plane} to={jTip} color={GREEN} width={4} label="ĵ" />
-        {!composing && <DragHandle plane={plane} at={iTip} color={RED} active={drag.dragging === 'i'} />}
-        {!composing && <DragHandle plane={plane} at={jTip} color={GREEN} active={drag.dragging === 'j'} />}
+        {!composing && <DragHandle plane={plane} at={iTip} color={RED} drag={drag} id="i" label="î" />}
+        {!composing && <DragHandle plane={plane} at={jTip} color={GREEN} drag={drag} id="j" label="ĵ" />}
       </svg>
 
       {!composing && ['rotate', 'stretch', 'shear'].includes(preset) && (

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Check, X, ArrowRight, RotateCcw } from 'lucide-react';
 import { InlineText } from '../UI/Math';
+import { useDialog } from './useDialog';
 import { useStore } from '../../store/useStore';
 import { modules } from '../../data/modules';
 
@@ -17,17 +18,14 @@ const shuffled = (n) => {
 };
 
 export default function ModuleQuiz({ questions, onClose }) {
-  const { currentModule, completeCurrentModule, setCurrentModule } = useStore();
+  const currentModule = useStore((s) => s.currentModule);
+  const completeCurrentModule = useStore((s) => s.completeCurrentModule);
+  const setCurrentModule = useStore((s) => s.setCurrentModule);
+  const dialog = useDialog(true, onClose);
   const [picked, setPicked] = useState(() => questions.map(() => null));
   const [checked, setChecked] = useState(false);
   const [solved, setSolved] = useState(() => questions.map(() => false)); // right in an earlier try: stays locked
   const [orders] = useState(() => questions.map(q => shuffled(q.options.length)));
-
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const allAnswered = picked.every(p => p !== null);
   const correct = picked.map((p, i) => p === questions[i].answer);
@@ -47,15 +45,15 @@ export default function ModuleQuiz({ questions, onClose }) {
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'color-mix(in oklch, var(--color-paper) 70%, transparent)', backdropFilter: 'blur(4px)' }}>
-      <div role="dialog" aria-modal="true" aria-label="Module quiz"
-        className="w-full max-w-xl max-h-full overflow-y-auto rounded-2xl p-5"
+      style={{ backgroundColor: 'color-mix(in oklch, var(--color-paper) 70%, transparent)' }}>
+      <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Module quiz"
+        className="pop w-full max-w-xl max-h-full overflow-y-auto rounded-2xl p-5 outline-none"
         style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', boxShadow: 'var(--shadow-lg, var(--shadow-md))' }}>
         <div className="flex items-start justify-between mb-1">
           <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-display)', color: 'var(--color-ink)' }}>Check your understanding</h2>
-          <button onClick={onClose} aria-label="Close quiz" className="p-1 rounded-lg" style={{ color: 'var(--color-muted)' }}><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close quiz" className="p-1 rounded-lg" style={{ color: 'var(--color-neutral)' }}><X className="w-4 h-4" /></button>
         </div>
-        <p className="text-sm mb-4" style={{ color: 'var(--color-muted)' }}>
+        <p className="text-sm mb-4" style={{ color: 'var(--color-neutral)' }}>
           Answer all {questions.length} correctly to complete this module{next ? ` and unlock ${next.title}` : ''}.
         </p>
 
@@ -96,7 +94,7 @@ export default function ModuleQuiz({ questions, onClose }) {
                 })}
               </div>
               {checked && picked[i] !== null && (
-                <p className="text-sm mt-1.5" style={{ color: correct[i] ? 'var(--color-emerald)' : 'var(--color-muted)' }}>
+                <p className="text-sm mt-1.5" style={{ color: correct[i] ? 'var(--color-emerald)' : 'var(--color-neutral)' }}>
                   {correct[i] ? 'Correct. ' : 'Not quite. '}<InlineText text={q.why} />
                 </p>
               )}
@@ -108,7 +106,7 @@ export default function ModuleQuiz({ questions, onClose }) {
           {!checked && (
             <button onClick={check} disabled={!allAnswered}
               className="px-4 py-2 rounded-lg text-sm font-semibold"
-              style={{ backgroundColor: allAnswered ? 'var(--color-accent)' : 'var(--color-paper-2)', color: allAnswered ? 'var(--color-paper)' : 'var(--color-muted)' }}>
+              style={{ backgroundColor: allAnswered ? 'var(--color-accent)' : 'var(--color-paper-2)', color: allAnswered ? 'var(--color-paper)' : 'var(--color-neutral)' }}>
               Check answers
             </button>
           )}
@@ -120,7 +118,7 @@ export default function ModuleQuiz({ questions, onClose }) {
           )}
           {passed && (
             <>
-              <span className="self-center text-sm font-semibold mr-auto" style={{ color: 'var(--color-emerald)' }}>Module complete!</span>
+              <span className="self-center text-sm font-semibold mr-auto" style={{ color: 'var(--color-emerald)' }}>{next ? 'Module complete!' : 'That was the last quiz. You made it through all nine modules!'}</span>
               {next ? (
                 <button onClick={() => setCurrentModule(next.id)} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5"
                   style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' }}>

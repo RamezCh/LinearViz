@@ -162,7 +162,7 @@ export default function DeterminantsLesson() {
         </PanelCard>}
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         <TransformedGrid plane={plane} matrix={M} color={fill} opacity={0.2} />
         <PlaneAxes plane={plane} showOriginLabel={false} />
@@ -177,8 +177,8 @@ export default function DeterminantsLesson() {
         )}
         <VectorArrow plane={plane} to={u} color={RED} label="col 1" showCoords />
         <VectorArrow plane={plane} to={v} color={GREEN} label="col 2" showCoords />
-        <DragHandle plane={plane} at={u} color={RED} active={drag.dragging === 'u'} />
-        <DragHandle plane={plane} at={v} color={GREEN} active={drag.dragging === 'v'} />
+        <DragHandle plane={plane} at={u} color={RED} drag={drag} id="u" />
+        <DragHandle plane={plane} at={v} color={GREEN} drag={drag} id="v" />
       </svg>
     </LessonFrame>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { X, Search, Book } from 'lucide-react';
+import { useDialog } from '../Lesson/useDialog';
 import { modules } from '../../data/modules';
 
 // Every symbol the lessons use, in the module that introduces it.
@@ -50,7 +50,17 @@ const TERMS = {
   ],
 };
 
-export default function NotationPanel({ isOpen, onClose }) {
+const KEYS = [
+  ['← →', 'Previous or next step'],
+  ['Tab', 'Go to a handle on the canvas; the arrow keys then move it'],
+  ['1 – 9', 'Open a module'],
+  ['S', 'Symbols and words'],
+  ['M', 'Concept map'],
+  ['D', 'Light or dark mode'],
+];
+
+export default function NotationPanel({ onClose }) {
+  const ref = useDialog(true, onClose);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const groups = modules
@@ -58,29 +68,22 @@ export default function NotationPanel({ isOpen, onClose }) {
     .filter(g => g.terms.length > 0);
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
-            className="fixed inset-0 z-[60]" style={{ backgroundColor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }} />
-          <motion.div
-            role="dialog" aria-modal="true" aria-label="Symbols and words"
-            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="fixed right-0 top-0 bottom-0 z-[60] w-full max-w-md overflow-hidden flex flex-col"
-            style={{ backgroundColor: 'var(--color-paper)', boxShadow: 'var(--shadow-xl)' }}
-          >
+    <div className="fixed inset-0 z-[60]">
+      <div className="veil absolute inset-0" onClick={onClose} />
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Symbols and words"
+        className="slide-from-right absolute right-0 top-0 bottom-0 w-full max-w-md flex flex-col outline-none"
+        style={{ backgroundColor: 'var(--color-paper)', boxShadow: 'var(--shadow-xl)' }}>
             <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--color-rule)' }}>
               <div className="flex items-center gap-3">
                 <Book className="w-5 h-5" style={{ color: 'var(--color-accent)' }} />
                 <h2 className="font-bold" style={{ color: 'var(--color-ink)', fontFamily: 'var(--font-display)' }}>Symbols and words</h2>
               </div>
-              <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ color: 'var(--color-muted)' }}>
+              <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ color: 'var(--color-neutral)' }}>
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="p-4 border-b relative" style={{ borderColor: 'var(--color-rule)' }}>
-              <Search className="absolute left-7 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--color-muted)' }} />
+              <Search className="absolute left-7 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--color-neutral)' }} />
               <input type="text" placeholder="Search a symbol or word" aria-label="Search" value={query} onChange={(e) => setQuery(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm"
                 style={{ backgroundColor: 'var(--color-paper-2)', border: '1px solid var(--color-rule)', color: 'var(--color-ink)' }} />
@@ -97,17 +100,23 @@ export default function NotationPanel({ isOpen, onClose }) {
                           <span className="text-sm font-semibold text-right" style={{ color: 'var(--color-ink)' }}>{name}</span>
                         </dt>
                         <dd className="text-sm mt-1" style={{ color: 'var(--color-ink-2)' }}>{meaning}</dd>
-                        <dd className="text-sm mt-1 font-mono" style={{ color: 'var(--color-muted)' }}>{example}</dd>
+                        <dd className="text-sm mt-1 font-mono" style={{ color: 'var(--color-neutral)' }}>{example}</dd>
                       </div>
                     ))}
                   </dl>
                 </section>
               ))}
-              {groups.length === 0 && <p className="text-sm text-center py-8" style={{ color: 'var(--color-muted)' }}>Nothing found for “{query}”.</p>}
+              {groups.length === 0 && <p className="text-sm text-center py-8" style={{ color: 'var(--color-neutral)' }}>Nothing found for “{query}”.</p>}
+              <section>
+                <h3 className="text-sm font-semibold mb-2" style={{ color: 'var(--color-neutral)' }}>Keyboard</h3>
+                <dl className="p-3 rounded-xl text-sm grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" style={{ backgroundColor: 'var(--color-paper-2)', color: 'var(--color-ink-2)' }}>
+                  {KEYS.map(([key, what]) => (
+                    <div key={key} className="contents"><dt className="font-mono font-bold" style={{ color: 'var(--color-ink)' }}>{key}</dt><dd>{what}</dd></div>
+                  ))}
+                </dl>
+              </section>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }

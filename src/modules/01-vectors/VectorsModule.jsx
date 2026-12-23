@@ -95,7 +95,7 @@ export default function VectorsModule() {
     {
       title: 'Scaling a vector',
       concept: `Multiply both numbers by the same number $c$ and the arrow stretches or shrinks: $${fmt(c)} \\cdot ${col(fmt(ax), fmt(ay))} = ${col(fmt(c * ax), fmt(c * ay))}$. If $c$ is negative, the arrow flips to the other side.`,
-      action: 'Move the slider to c = −1 and watch the amber arrow flip',
+      action: 'Move the slider to c = −1 and watch the orange arrow flip',
       check: (s) => s.c === -1,
       layers: ['scale'],
       setup: () => { setC(2); if (len(A.at) === 0) setAt(1, [3, 2]); },
@@ -126,7 +126,7 @@ export default function VectorsModule() {
     },
     {
       title: 'What the number means',
-      concept: `Shine a light straight onto the line through $${bn}$: $${an}$ casts the amber shadow. The dot product is positive if the shadow points the same way as $${bn}$, negative if it points the other way, and 0 if there is no shadow.`,
+      concept: `Shine a light straight onto the line through $${bn}$: $${an}$ casts the orange shadow. The dot product is positive if the shadow points the same way as $${bn}$, negative if it points the other way, and 0 if there is no shadow.`,
       action: 'Make the shadow point the opposite way (a negative dot product)',
       check: (s) => len(s.b) > 0 && dot2(s.a, s.b) < 0,
       layers: ['b', 'dot', 'shadow'],
@@ -388,7 +388,7 @@ export default function VectorsModule() {
         )}
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         <PlaneAxes plane={plane} showOriginLabel={currentStep === 0 && learnMode} />
         {(has('parts') || has('length')) && triangle()}
@@ -408,7 +408,7 @@ export default function VectorsModule() {
           </g>
         )}
         {has('scale') && <VectorArrow plane={plane} to={[c * ax, c * ay]} color={AMBER} width={4} dashed label={`${fmt(c)}·${an}`} labelOffset={[12, 20]} />}
-        {visible.map(v => <DragHandle key={v.id} plane={plane} at={v.at} color={v.color} active={drag.dragging === v.id} />)}
+        {visible.map(v => <DragHandle key={v.id} plane={plane} at={v.at} color={v.color} drag={drag} id={v.id} label={v.name} />)}
       </svg>
     </LessonFrame>
   );

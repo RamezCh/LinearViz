@@ -3,12 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="description" content="Visualize and explore linear algebra concepts: vectors, matrices, transformations, and eigenspaces." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LinearVis | Interactive Linear Algebra</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <meta name="description" content="Learn linear algebra by dragging it: nine short, guided lessons from vectors to the SVD. Free, in the browser, no account." />
+    <meta property="og:title" content="LinearVis: learn linear algebra by dragging it" />
+    <meta property="og:description" content="Nine short, guided lessons from vectors to the SVD. Free, in the browser, no account." />
+    <meta property="og:type" content="website" />
+    <script>
+      // Set the theme before anything is painted, so the page never flashes the wrong one.
+      (function () {
+        var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        try {
+          var saved = JSON.parse(localStorage.getItem('linearvis-storage'));
+          if (saved && typeof saved.state.darkMode === 'boolean') dark = saved.state.darkMode;
+        } catch (e) { /* no saved choice */ }
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,62 +1,95 @@
-import { useState, useCallback } from 'react';
+import { useState, useRef } from 'react';
 
 /*
- * Drag points (vector tips) on a usePlane canvas.
+ * Move points (vector tips) on a usePlane canvas by mouse, finger or keyboard.
  *
  *   const drag = useDragTargets({ plane, targets: [{ id: 'v', at: [2, 1] }], onDrag: (id, x, y) => ... });
  *   <svg ref={svgRef} {...drag.handlers}>
+ *     <DragHandle plane={plane} drag={drag} id="v" at={v} color={RED} />
  *
- * Pressing within `hitPx` screen pixels of a target starts dragging it; the
- * new position is snapped to `snap` world units. Middle-click or Alt+drag pans.
+ * Pressing near a target (24 px, 36 px for a finger) starts dragging it; the
+ * new position snaps to `snap` world units and stays inside the canvas.
+ * Empty canvas: one finger moves the view, two fingers zoom. With a mouse,
+ * middle-click or Alt+drag moves the view.
  */
-export function useDragTargets({ plane, targets, onDrag, snap = 0.5, hitPx = 24 }) {
+export function useDragTargets({ plane, targets, onDrag, snap = 0.5 }) {
   const [dragging, setDragging] = useState(null);
+  const last = useRef(null);            // last position sent, so equal ones cause no re-render
+  const pointers = useRef(new Map());   // pointers now on the canvas
+  const pinch = useRef(0);              // finger distance while zooming
 
-  const snapTo = useCallback((v) => Math.round(v / snap) * snap, [snap]);
+  const snapTo = (v) => Math.round(v / snap) * snap + 0; // + 0 turns -0 into 0
 
-  const pick = useCallback((clientX, clientY) => {
-    const w = plane.clientToWorld(clientX, clientY);
+  const pick = (e) => {
+    const w = plane.clientToWorld(e.clientX, e.clientY);
     let best = null;
-    let bestDist = Infinity;
+    let bestDist = e.pointerType === 'touch' ? 36 : 24;
     for (const t of targets) {
       if (t.disabled) continue;
       const d = Math.hypot(w.x - t.at[0], w.y - t.at[1]) * plane.ppu;
-      if (d < hitPx && d < bestDist) { best = t.id; bestDist = d; }
+      if (d < bestDist) { best = t; bestDist = d; }
     }
     return best;
-  }, [plane, targets, hitPx]);
+  };
 
-  const moveTo = useCallback((clientX, clientY, id) => {
-    const w = plane.clientToWorld(clientX, clientY);
-    onDrag(id, snapTo(w.x), snapTo(w.y));
-  }, [plane, onDrag, snapTo]);
+  const spread = () => {
+    const [a, b] = [...pointers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
 
-  const onMouseDown = (e) => {
+  const onPointerDown = (e) => {
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    e.currentTarget.setPointerCapture(e.pointerId); // keep following outside the canvas
+    if (pointers.current.size === 2) {
+      setDragging(null);
+      plane.endPan();
+      pinch.current = spread();
+      return;
+    }
     if (plane.startPan(e)) return;
-    const id = pick(e.clientX, e.clientY);
-    if (id !== null) { e.preventDefault(); setDragging(id); }
+    const hit = e.button === 0 ? pick(e) : null;
+    if (hit) {
+      last.current = hit.at;
+      setDragging(hit.id);
+    } else if (e.pointerType === 'touch') {
+      plane.startPan(e, true);
+    }
   };
-  const onMouseMove = (e) => {
-    if (plane.movePan(e)) return;
-    if (dragging !== null) moveTo(e.clientX, e.clientY, dragging);
+
+  const onPointerMove = (e) => {
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size >= 2) {
+      const now = spread();
+      if (pinch.current > 0 && now > 0) plane.zoomBy(now / pinch.current);
+      pinch.current = now;
+      return;
+    }
+    if (plane.movePan(e) || dragging === null) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const inside = (v, lo, hi) => Math.max(lo + 10, Math.min(hi - 10, v));
+    const w = plane.clientToWorld(inside(e.clientX, box.left, box.right), inside(e.clientY, box.top, box.bottom));
+    const at = [snapTo(w.x), snapTo(w.y)];
+    if (last.current && at[0] === last.current[0] && at[1] === last.current[1]) return;
+    last.current = at;
+    onDrag(dragging, at[0], at[1]);
   };
-  const end = () => { plane.endPan(); setDragging(null); };
-  const onTouchStart = (e) => {
-    const t = e.touches[0];
-    const id = pick(t.clientX, t.clientY);
-    if (id !== null) setDragging(id);
+
+  const onPointerUp = (e) => {
+    pointers.current.delete(e.pointerId);
+    plane.endPan();
+    setDragging(null);
   };
-  const onTouchMove = (e) => {
-    if (dragging === null) return;
-    const t = e.touches[0];
-    moveTo(t.clientX, t.clientY, dragging);
+
+  // Arrow keys on a focused handle.
+  const nudge = (id, dx, dy) => {
+    const t = targets.find(x => x.id === id);
+    if (t && !t.disabled) onDrag(id, snapTo(t.at[0] + dx * snap), snapTo(t.at[1] + dy * snap));
   };
 
   return {
     dragging,
-    handlers: {
-      onMouseDown, onMouseMove, onMouseUp: end, onMouseLeave: end,
-      onTouchStart, onTouchMove, onTouchEnd: end,
-    },
+    nudge,
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
   };
 }

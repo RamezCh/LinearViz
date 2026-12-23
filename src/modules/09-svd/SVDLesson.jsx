@@ -136,7 +136,7 @@ export default function SVDLesson() {
     },
     {
       title: 'The directions',
-      concept: 'The dashed blue and amber arrows are two directions on the starting circle, at a right angle. $A$ sends them to the solid ones: the axes of the ellipse, still at a right angle, stretched by $\\sigma_1$ and $\\sigma_2$. Every matrix has such a pair.',
+      concept: 'The dashed blue and orange arrows are two directions on the starting circle, at a right angle. $A$ sends them to the solid ones: the axes of the ellipse, still at a right angle, stretched by $\\sigma_1$ and $\\sigma_2$. Every matrix has such a pair.',
       inputs: true,
       action: 'Make σ₁ = σ₂, so the ellipse becomes a circle (hint: two columns at a right angle, equally long)',
       check: (st) => Math.abs(st.sig1 - st.sig2) < 1e-9 && st.sig1 > 0,
@@ -255,7 +255,7 @@ export default function SVDLesson() {
           <PixelCanvas rows={approx} label={`Rebuilt from k = ${k}`} />
         </div>
       ) : (
-        <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+        <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
           <PlaneGrid plane={plane} />
           <TransformedGrid plane={plane} matrix={shown} color={PURPLE} opacity={0.15} />
           <PlaneAxes plane={plane} showOriginLabel={false} />
@@ -273,8 +273,8 @@ export default function SVDLesson() {
             <g opacity="0.8">
               <VectorArrow plane={plane} to={col1} color={RED} width={1.5} label="col 1" />
               <VectorArrow plane={plane} to={col2} color={GREEN} width={1.5} label="col 2" />
-              <DragHandle plane={plane} at={col1} color={RED} active={drag.dragging === 'c1'} />
-              <DragHandle plane={plane} at={col2} color={GREEN} active={drag.dragging === 'c2'} />
+              <DragHandle plane={plane} at={col1} color={RED} drag={drag} id="c1" label="Column 1" />
+              <DragHandle plane={plane} at={col2} color={GREEN} drag={drag} id="c2" label="Column 2" />
             </g>
           )}
         </svg>

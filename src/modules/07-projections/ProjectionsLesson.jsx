@@ -231,7 +231,7 @@ export default function ProjectionsLesson() {
         )}
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         <PlaneAxes plane={plane} showOriginLabel={false} />
 
@@ -261,8 +261,8 @@ export default function ProjectionsLesson() {
             })()}
             <VectorArrow plane={plane} to={u} color={BLUE} label="u" showCoords />
             <VectorArrow plane={plane} to={b} color={RED} label="b" showCoords />
-            <DragHandle plane={plane} at={u} color={BLUE} active={drag.dragging === 'u'} />
-            <DragHandle plane={plane} at={b} color={RED} active={drag.dragging === 'b'} />
+            <DragHandle plane={plane} at={u} color={BLUE} drag={drag} id="u" />
+            <DragHandle plane={plane} at={b} color={RED} drag={drag} id="b" />
           </g>
         )}
 
@@ -279,8 +279,8 @@ export default function ProjectionsLesson() {
             )}
             <VectorArrow plane={plane} to={v1Final} color={RED} label={normDone ? 'q₁' : 'v₁'} showCoords={!normDone} />
             <VectorArrow plane={plane} to={v2Final} color={GREEN} label={normDone ? 'q₂' : 'v₂'} showCoords={!gsDone} />
-            {!gsDone && <DragHandle plane={plane} at={v1} color={RED} active={drag.dragging === 'v1'} />}
-            {!gsDone && <DragHandle plane={plane} at={v2} color={GREEN} active={drag.dragging === 'v2'} />}
+            {!gsDone && <DragHandle plane={plane} at={v1} color={RED} drag={drag} id="v1" />}
+            {!gsDone && <DragHandle plane={plane} at={v2} color={GREEN} drag={drag} id="v2" />}
             {normDone && (() => {
               const o = plane.toCanvas(0, 0);
               return <circle cx={o.x} cy={o.y} r={plane.ppu} fill="none" stroke="var(--color-neutral)" strokeDasharray="3 4" strokeOpacity={n * 0.6} />;

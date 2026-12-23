@@ -82,7 +82,7 @@ export default function SpanModule() {
     {
       title: 'Combining two vectors',
       concept: `Now scale both and add them tip to tail: $c_1 v + c_2 w$. This is a linear combination of $v$ and $w$. Right now it lands at $(${fmt(result[0])}, ${fmt(result[1])})$.`,
-      action: 'Use both sliders to land the purple arrow inside the amber ring',
+      action: 'Use both sliders to land the purple arrow inside the orange ring',
       check: (s) => nearVec(s.result, TARGET),
       layers: ['w', 'c1', 'c2', 'combo', 'target'],
     },
@@ -265,7 +265,7 @@ export default function SpanModule() {
         </PanelCard>
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         <PlaneAxes plane={plane} showOriginLabel={false} />
 
@@ -274,10 +274,9 @@ export default function SpanModule() {
             {dependent && (v[0] || v[1] || w[0] || w[1]) && (
               <LineThrough plane={plane} dir={v[0] || v[1] ? v : w} color={PURPLE} opacity={0.6} dashed={false} width={6} />
             )}
-            {dots.filter(d => d.r <= paintFrac * 6.01).map((d, i) => {
-              const s = plane.toCanvas(d.p[0], d.p[1]);
-              return <circle key={i} cx={s.x} cy={s.y} r={2.6} fill={PURPLE} fillOpacity={0.55} />;
-            })}
+            {/* One path for all dots: hundreds of separate circles made dragging heavier. */}
+            <path d={dots.filter(d => d.r <= paintFrac * 6.01).map((d) => { const c = plane.toCanvas(d.p[0], d.p[1]); return `M${c.x.toFixed(1)} ${c.y.toFixed(1)}h0`; }).join('')}
+              stroke={PURPLE} strokeWidth={5.2} strokeLinecap="round" strokeOpacity={0.55} fill="none" />
           </g>
         )}
 
@@ -314,9 +313,9 @@ export default function SpanModule() {
         <VectorArrow plane={plane} to={v} color={RED} label="v" showCoords />
         {has('w') && <VectorArrow plane={plane} to={w} color={GREEN} label="w" showCoords />}
         {has('u') && <VectorArrow plane={plane} to={u} color={AMBER} label="u" showCoords />}
-        <DragHandle plane={plane} at={v} color={RED} active={drag.dragging === 'v'} />
-        {has('w') && <DragHandle plane={plane} at={w} color={GREEN} active={drag.dragging === 'w'} />}
-        {has('u') && <DragHandle plane={plane} at={u} color={AMBER} active={drag.dragging === 'u'} />}
+        <DragHandle plane={plane} at={v} color={RED} drag={drag} id="v" />
+        {has('w') && <DragHandle plane={plane} at={w} color={GREEN} drag={drag} id="w" />}
+        {has('u') && <DragHandle plane={plane} at={u} color={AMBER} drag={drag} id="u" />}
       </svg>
     </LessonFrame>
   );

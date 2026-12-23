@@ -56,13 +56,15 @@ export function usePlane({ extent = 6, initialZoom = 1, minZoom = 0.3, maxZoom =
     };
   }, [node, size.w, size.h, ppu, pan]);
 
+  const zoomBy = useCallback((f) => setZoom(z => clamp(z * f)), [clamp]);
   const zoomIn = useCallback(() => setZoom(z => clamp(z * 1.2)), [clamp]);
   const zoomOut = useCallback(() => setZoom(z => clamp(z / 1.2)), [clamp]);
   const resetView = useCallback(() => { setPan({ x: 0, y: 0 }); setZoom(initialZoom); }, [initialZoom]);
 
-  // Middle-click or Alt+drag pans. Return true when the event was used.
-  const startPan = useCallback((e) => {
-    if (e.button === 1 || (e.button === 0 && e.altKey)) {
+  // Middle-click or Alt+drag pans; `force` pans anyway (one finger on empty canvas).
+  // Returns true when the event was used.
+  const startPan = useCallback((e, force = false) => {
+    if (force || e.button === 1 || (e.button === 0 && e.altKey)) {
       panning.current = true;
       last.current = { x: e.clientX, y: e.clientY };
       return true;
@@ -79,6 +81,6 @@ export function usePlane({ extent = 6, initialZoom = 1, minZoom = 0.3, maxZoom =
   }, []);
   const endPan = useCallback(() => { panning.current = false; }, []);
 
-  const plane = { size, zoom, pan, ppu, extent, toCanvas, clientToWorld, zoomIn, zoomOut, resetView, startPan, movePan, endPan };
+  const plane = { size, zoom, pan, ppu, extent, toCanvas, clientToWorld, zoomBy, zoomIn, zoomOut, resetView, startPan, movePan, endPan };
   return [setNode, plane];
 }

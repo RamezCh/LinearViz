@@ -1,7 +1,11 @@
+import { memo } from 'react';
 import { fmt } from '../../utils/format';
 
+// Grid and axes only change with the view, so they are skipped while a vector is dragged.
+const sameView = (a, b) => a.plane.toCanvas === b.plane.toCanvas && a.showOriginLabel === b.showOriginLabel;
+
 // Unit grid lines covering the visible area.
-export function PlaneGrid({ plane }) {
+export const PlaneGrid = memo(function PlaneGrid({ plane }) {
   const { size, pan, ppu, toCanvas, extent } = plane;
   const { w, h } = size;
   const visX = (w / 2) / ppu + Math.abs(pan.x) / ppu + 1;
@@ -19,10 +23,10 @@ export function PlaneGrid({ plane }) {
     }
   }
   return <g>{lines}</g>;
-}
+}, sameView);
 
 // Axes, origin marker and x / y labels.
-export function PlaneAxes({ plane, showOriginLabel = true }) {
+export const PlaneAxes = memo(function PlaneAxes({ plane, showOriginLabel = true }) {
   const origin = plane.toCanvas(0, 0);
   const { w, h } = plane.size;
   return (
@@ -38,14 +42,14 @@ export function PlaneAxes({ plane, showOriginLabel = true }) {
       <text x={origin.x + 12} y={16} fill="var(--color-neutral)" fontSize="11" fontWeight="600"
         fontFamily="var(--font-mono)" textAnchor="start" opacity="0.7">y</text>
       {showOriginLabel && (
-        <text x={origin.x + 16} y={origin.y + 20} fill="oklch(52% 0.10 155)" fontSize="10" fontWeight="600"
+        <text x={origin.x + 16} y={origin.y + 20} fill="var(--color-neutral)" fontSize="12" fontWeight="600"
           fontFamily="var(--font-mono)" dominantBaseline="auto">
           (0, 0)
         </text>
       )}
     </g>
   );
-}
+}, sameView);
 
 // Arrow between two screen points, with a triangular head.
 export function Arrow({ from, to, color, width = 3, dashed = false, minLength = 3 }) {
@@ -97,12 +101,23 @@ export function VectorArrow({ plane, to, from = [0, 0], color, label, showCoords
   );
 }
 
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+
 // A round grab handle drawn at a vector tip, to show it can be dragged.
-export function DragHandle({ plane, at, color, active = false }) {
+// `drag` comes from useDragTargets. Tab reaches the handle, arrow keys move it.
+export function DragHandle({ plane, drag, id, at, color, label = id }) {
   const p = plane.toCanvas(at[0], at[1]);
+  const onKeyDown = (e) => {
+    const step = ARROWS[e.key];
+    if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); // also tells the step bar that this key is taken
+    drag.nudge(id, step[0], step[1]);
+  };
   return (
-    <g pointerEvents="none">
-      <circle cx={p.x} cy={p.y} r={active ? 9 : 7} fill="var(--color-paper)" stroke={color} strokeWidth="2.5" />
+    <g pointerEvents="none" className="drag-handle" tabIndex={0} onKeyDown={onKeyDown}
+      role="slider" aria-label={`${label}: move with the arrow keys`} aria-valuenow={at[0]} aria-valuetext={`${fmt(at[0])}, ${fmt(at[1])}`}>
+      <circle className="ring" cx={p.x} cy={p.y} r={14} fill="none" stroke="none" strokeWidth="3" />
+      <circle cx={p.x} cy={p.y} r={drag.dragging === id ? 9 : 7} fill="var(--color-paper)" stroke={color} strokeWidth="2.5" />
       <circle cx={p.x} cy={p.y} r={2.5} fill={color} />
     </g>
   );

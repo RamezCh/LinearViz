@@ -37,14 +37,14 @@ export default class ModuleErrorBoundary extends Component {
             This lesson couldn't load
           </h2>
           <p className="text-sm mb-4" style={{ color: 'var(--color-muted)', lineHeight: 'var(--lh-relaxed)' }}>
-            Something went wrong while opening {this.props.title || 'this module'}. The other modules still work.
+            Something went wrong while opening {this.props.title || 'this module'}. Your progress is saved.
           </p>
           <button
-            onClick={() => this.setState({ error: null })}
+            onClick={() => window.location.reload()}
             className="px-3.5 py-2 rounded-lg text-xs font-semibold"
             style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' }}
           >
-            Try again
+            Reload the page
           </button>
         </div>
       </div>

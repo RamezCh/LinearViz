@@ -1,233 +1,129 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, CheckCircle2, Circle, Lock, X, Link2, ChevronLeft } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Check, Lock, Map, Menu, X } from 'lucide-react';
 import { useStore } from '../../store/useStore';
+import { useDialog } from '../Lesson/useDialog';
 import { modules } from '../../data/modules';
 
-export function Sidebar({ onShowBridge }) {
-  const { currentModule, setCurrentModule, sidebarCollapsed, toggleSidebar, isModuleUnlocked, moduleProgress } = useStore();
-  const [isMobile, setIsMobile] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
-
-  const handleModuleClick = (moduleId) => {
-    if (isModuleUnlocked(moduleId)) {
-      setCurrentModule(moduleId);
-      if (isMobile) setMobileOpen(false);
-    }
-  };
-
-  if (isMobile) {
-    return (
-      <>
-        <motion.button
-          onClick={() => setMobileOpen(true)}
-          className="fixed z-[55] flex items-center px-3 py-1.5 rounded-xl text-sm"
-          style={{
-            top: '0.8rem',
-            left: '8.25rem',
-            backgroundColor: 'var(--color-accent)',
-            color: 'var(--color-paper)',
-          }}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-        >
-          <span className="font-bold" style={{ fontFamily: 'var(--font-display)' }}>Modules</span>
-        </motion.button>
-
-        <AnimatePresence>
-          {mobileOpen && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setMobileOpen(false)}
-                className="fixed inset-0 z-[60]"
-                style={{ backgroundColor: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)' }}
-              />
-              <motion.div
-                initial={{ x: '-100%' }}
-                animate={{ x: 0 }}
-                exit={{ x: '-100%' }}
-                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                className="fixed left-0 top-0 bottom-0 z-[60] w-72 overflow-hidden flex flex-col"
-                style={{ backgroundColor: 'var(--color-paper)', boxShadow: 'var(--shadow-xl)' }}
-              >
-                <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--color-rule)' }}>
-                  <h2 className="font-bold" style={{ color: 'var(--color-ink)', fontFamily: 'var(--font-display)' }}>
-                    Modules
-                  </h2>
-                  <button
-                    onClick={() => setMobileOpen(false)}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center"
-                    style={{ color: 'var(--color-muted)' }}
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-                <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                  {modules.map((mod) => (
-                    <button
-                      key={mod.id}
-                      onClick={() => handleModuleClick(mod.id)}
-                      className="w-full text-left p-3 rounded-xl transition-all"
-                      style={{
-                        backgroundColor: currentModule === mod.id ? 'rgba(75,160,195,0.12)' : 'var(--color-paper-2)',
-                        borderLeft: currentModule === mod.id ? '3px solid var(--color-accent)' : '3px solid transparent',
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm" style={{ backgroundColor: mod.color || 'var(--color-accent)', color: 'var(--color-paper)', fontFamily: 'var(--font-mono)', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>
-                          {mod.id}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium leading-snug" style={{ color: 'var(--color-ink)', fontSize: '0.875rem', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>{mod.title}</p>
-                        </div>
-                        {!isModuleUnlocked(mod.id) ? (
-                          <Lock className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--color-muted)' }} />
-                        ) : moduleProgress[mod.id]?.completed ? (
-                          <CheckCircle2 className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-emerald)' }} />
-                        ) : currentModule === mod.id ? (
-                          <ChevronRight className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-accent)' }} />
-                        ) : (
-                          <Circle className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-muted)' }} />
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => { onShowBridge?.(); setMobileOpen(false); }}
-                    className="w-full text-left p-3 rounded-xl transition-all mt-4 border-t"
-                    style={{ borderColor: 'var(--color-rule)' }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'rgba(140, 100, 215, 0.12)' }}>
-                        <Link2 className="w-4 h-4" style={{ color: 'var(--color-violet)' }} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium" style={{ color: 'var(--color-ink)', fontSize: '0.875rem' }}>Concept Map</p>
-                        <p className="text-xs" style={{ color: 'var(--color-muted)' }}>See how concepts connect</p>
-                      </div>
-                    </div>
-                  </button>
-                </div>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
-      </>
-    );
-  }
-
-  if (sidebarCollapsed) {
-    return (
-      <div className="w-12 border-r flex-shrink-0 hidden lg:flex flex-col items-center py-3 gap-1"
-        style={{ backgroundColor: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}>
-        <button
-          onClick={toggleSidebar}
-          className="w-8 h-8 rounded-lg flex items-center justify-center mb-2"
-          style={{ backgroundColor: 'var(--color-paper-2)', color: 'var(--color-muted)' }}
-          title="Expand sidebar"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-        {modules.map((mod) => (
-          <button
-            key={mod.id}
-            onClick={() => handleModuleClick(mod.id)}
-            className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs transition-all"
-            disabled={!isModuleUnlocked(mod.id)}
-            style={{
-              backgroundColor: currentModule === mod.id ? mod.color || 'var(--color-accent)' : 'var(--color-paper-2)',
-              color: currentModule === mod.id ? 'var(--color-paper)' : (isModuleUnlocked(mod.id) ? 'var(--color-ink)' : 'var(--color-muted)'),
-              opacity: isModuleUnlocked(mod.id) ? 1 : 0.5,
-            }}
-            title={isModuleUnlocked(mod.id) ? mod.title : `${mod.title} (locked)`}
-          >
-            {mod.id}
-          </button>
-        ))}
-      </div>
-    );
-  }
+// One module: number, title, how far the learner is, and what a locked one needs.
+function ModuleRow({ mod, onPick }) {
+  const current = useStore((s) => s.currentModule === mod.id);
+  const open = useStore((s) => Boolean(s.unlockedModules[mod.id]));
+  const nextUp = useStore((s) => !s.unlockedModules[mod.id] && Boolean(s.unlockedModules[mod.id - 1]));
+  const completed = useStore((s) => Boolean(s.moduleProgress[mod.id]?.completed));
+  const done = useStore((s) => s.lessonState[mod.id]?.done.length ?? 0);
+  const tasks = mod.steps.length - 1; // the last step is free exploration
 
   return (
-    <aside
-      className="w-60 border-r overflow-y-auto flex-shrink-0 hidden lg:block"
-      style={{ backgroundColor: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+    <button
+      onClick={() => onPick(mod.id)}
+      disabled={!open}
+      aria-current={current ? 'page' : undefined}
+      title={open ? mod.description : `Pass the quiz of module ${mod.id - 1} first`}
+      className="row w-full text-left p-2.5 rounded-lg flex items-center gap-3"
+      style={{ backgroundColor: current ? 'color-mix(in oklch, var(--color-accent) 12%, transparent)' : undefined }}
     >
-      <div className="p-3 space-y-1.5">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-xs font-semibold px-2" style={{ color: 'var(--color-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Modules
-          </h2>
-          <button
-            onClick={toggleSidebar}
-            className="w-6 h-6 rounded-lg flex items-center justify-center"
-            style={{ color: 'var(--color-muted)' }}
-            title="Collapse sidebar"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        {modules.map((mod) => (
-          <button
-            key={mod.id}
-            onClick={() => handleModuleClick(mod.id)}
-            className="w-full text-left p-2.5 rounded-lg transition-all"
-            disabled={!isModuleUnlocked(mod.id)}
-            title={isModuleUnlocked(mod.id) ? mod.description : `Locked: pass the quiz of module ${mod.id - 1} first`}
-            aria-label={`Module ${mod.id}: ${mod.title}${!isModuleUnlocked(mod.id) ? ' (locked)' : ''}`}
-            style={{
-              backgroundColor: currentModule === mod.id ? 'rgba(75,160,195,0.10)' : 'transparent',
-              borderLeft: currentModule === mod.id ? '3px solid var(--color-accent)' : '3px solid transparent',
-              opacity: isModuleUnlocked(mod.id) ? 1 : 0.6,
-            }}
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm" style={{ backgroundColor: mod.color || 'var(--color-accent)', color: 'var(--color-paper)', fontFamily: 'var(--font-mono)', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>
-                {mod.id}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium leading-snug" style={{ color: 'var(--color-ink)', fontSize: '0.875rem', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>{mod.title}</p>
-              </div>
-              {!isModuleUnlocked(mod.id) ? (
-                <Lock className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--color-muted)' }} />
-              ) : moduleProgress[mod.id]?.completed ? (
-                <CheckCircle2 className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-emerald)' }} />
-              ) : currentModule === mod.id ? (
-                <ChevronRight className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-accent)' }} />
-              ) : (
-                <Circle className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-muted)' }} />
-              )}
-            </div>
-          </button>
-        ))}
-        <button
-          onClick={() => { onShowBridge?.(); }}
-          className="w-full text-left p-3 rounded-xl transition-all mt-4 border-t"
-          style={{ borderColor: 'var(--color-rule)' }}
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'rgba(140, 100, 215, 0.12)' }}>
-              <Link2 className="w-4 h-4" style={{ color: 'var(--color-violet)' }} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-medium" style={{ color: 'var(--color-ink)', fontSize: '0.875rem' }}>Concept Map</p>
-              <p className="text-xs" style={{ color: 'var(--color-muted)' }}>See how concepts connect</p>
-            </div>
-          </div>
-        </button>
-      </div>
-    </aside>
+      <span className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-bold text-sm font-mono"
+        style={open
+          ? { backgroundColor: mod.color, color: '#14100c' }
+          : { backgroundColor: 'var(--color-paper-3)', color: 'var(--color-muted)' }}>
+        {mod.id}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-medium leading-snug" style={{ color: open ? 'var(--color-ink)' : 'var(--color-muted)' }}>{mod.title}</span>
+        {nextUp && <span className="block text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>Pass quiz {mod.id - 1} to unlock</span>}
+        {open && !completed && done > 0 && (
+          <span className="flex items-center gap-2 mt-1">
+            <span className="flex-1 h-1 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--color-rule)' }}>
+              <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (100 * done) / tasks)}%`, backgroundColor: 'var(--color-emerald)' }} />
+            </span>
+            <span className="text-xs" style={{ color: 'var(--color-muted)' }}>{done}/{tasks}<span className="sr-only"> tasks done</span></span>
+          </span>
+        )}
+      </span>
+      {!open && <><Lock className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--color-muted)' }} aria-hidden="true" /><span className="sr-only">Locked</span></>}
+      {completed && <><Check className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-emerald)' }} aria-hidden="true" /><span className="sr-only">Completed</span></>}
+    </button>
   );
 }
 
-export default Sidebar;
+function ModuleList({ onPick, onShowMap }) {
+  return (
+    <>
+      <nav aria-label="Modules" className="space-y-1">
+        {modules.map((mod) => <ModuleRow key={mod.id} mod={mod} onPick={onPick} />)}
+      </nav>
+      <div className="mt-3 pt-3 border-t" style={{ borderColor: 'var(--color-rule)' }}>
+        <button onClick={onShowMap} title="How the modules build on each other (M)" className="row w-full text-left p-2.5 rounded-lg flex items-center gap-3">
+          <span className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--color-paper-3)', color: 'var(--color-accent)' }}>
+            <Map className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <span className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>Concept Map</span>
+        </button>
+      </div>
+    </>
+  );
+}
+
+// Module list as a drawer, for phones and tablets.
+function Drawer({ onClose, onPick, onShowMap }) {
+  const ref = useDialog(true, onClose);
+  return (
+    <div className="fixed inset-0 z-[60] lg:hidden">
+      <div className="veil absolute inset-0" onClick={onClose} />
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Modules"
+        className="slide-from-left absolute left-0 top-0 bottom-0 w-72 flex flex-col outline-none"
+        style={{ backgroundColor: 'var(--color-paper)', boxShadow: 'var(--shadow-xl)' }}>
+        <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--color-rule)' }}>
+          <h2 className="font-bold" style={{ color: 'var(--color-ink)', fontFamily: 'var(--font-display)' }}>Modules</h2>
+          <button onClick={onClose} aria-label="Close" className="row p-2 rounded-lg" style={{ color: 'var(--color-neutral)' }}><X className="w-5 h-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3"><ModuleList onPick={onPick} onShowMap={onShowMap} /></div>
+      </div>
+    </div>
+  );
+}
+
+export function Sidebar({ onShowMap }) {
+  const setCurrentModule = useStore((s) => s.setCurrentModule);
+  const collapsed = useStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useStore((s) => s.toggleSidebar);
+  const [drawer, setDrawer] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => setDrawer(true)}
+        className="lift lg:hidden fixed z-[55] flex items-center gap-1.5 px-3 h-10 rounded-xl text-sm font-bold"
+        style={{ top: '0.6rem', left: '7.75rem', backgroundColor: 'var(--color-paper-2)', color: 'var(--color-accent)' }}>
+        <Menu className="w-4 h-4" aria-hidden="true" /> Modules
+      </button>
+      {drawer && (
+        <Drawer
+          onClose={() => setDrawer(false)}
+          onPick={(id) => { setCurrentModule(id); setDrawer(false); }}
+          onShowMap={() => { setDrawer(false); onShowMap(); }}
+        />
+      )}
+
+      <aside className={`${collapsed ? 'w-12' : 'w-60'} hidden lg:block border-r overflow-y-auto flex-shrink-0`}
+        style={{ backgroundColor: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}>
+        {collapsed ? (
+          <div className="py-3 flex justify-center">
+            <button onClick={toggleSidebar} aria-label="Show modules" title="Show modules" className="row p-2 rounded-lg" style={{ color: 'var(--color-neutral)' }}>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="p-3">
+            <div className="flex items-center justify-between mb-1 pl-2">
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--color-neutral)' }}>Modules</h2>
+              <button onClick={toggleSidebar} aria-label="Hide modules" title="Hide modules, for a wider canvas" className="row p-2 rounded-lg" style={{ color: 'var(--color-neutral)' }}>
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+            <ModuleList onPick={setCurrentModule} onShowMap={onShowMap} />
+          </div>
+        )}
+      </aside>
+    </>
+  );
+}

@@ -1,166 +1,119 @@
-# LinearVis - Interactive Linear Algebra Visualizer
+# LinearVis
 
-LinearVis is a high-fidelity, interactive web application designed to help students, educators, and researchers build a deep, intuitive geometric understanding of Linear Algebra.
+**Learn linear algebra by dragging it.** Nine short, guided lessons take you from "what is a vector?" to the singular value decomposition. You only need basic arithmetic to start.
 
-Rather than treating linear algebra as dry algebraic formulas and symbol-pushing, LinearVis bridges the gap between numbers and space, allowing users to touch, drag, transform, and decompose mathematical objects in real time.
+### [Open the app](https://ramezch.github.io/LinearViz/)
 
----
+It is free and runs in the browser, with no account.
 
-## Architecture Overview
+![The matrix lesson: dragging the red and green arrows moves the whole plane](docs/transformations.png)
 
-```mermaid
-flowchart TB
-    subgraph AppLayer["Application Layer"]
-        AppFile[App.jsx]
-        Nav[Navigation]
-        Side[Sidebar]
-    end
+## How a lesson works
 
-    subgraph Modules["Interactive Modules"]
-        V1[Vectors]
-        M2[Matrices]
-        T3[Transformations]
-        D4[Determinants]
-        S5[Systems]
-        VS6[Vector Spaces]
-        O7[Orthogonality]
-        E8[Eigenvalues]
-        SVD9[SVD]
-    end
+1. **Read** one or two sentences about one idea.
+2. **Try it** on the canvas: drag an arrow, move a slider or type a number. The numbers and formulas update as you move.
+3. The task **ticks itself off** when you have done it, and the next step is ready.
+4. A short **quiz** at the end unlocks the next module. Wrong answers come with an explanation and can be tried again.
 
-    subgraph Shared["Shared Components"]
-        Canvas[Canvas Rendering]
-        UI[UI Components]
-        Store[State Management]
-    end
+Your progress is saved in your browser, so you can stop at any point and continue later.
 
-    AppFile --> Nav
-    AppFile --> Side
-    AppFile --> Modules
-    Modules --> Shared
-    Store --> Canvas
-```
+| Vectors, on a phone | Eigenvectors, in dark mode |
+|:---:|:---:|
+| <img src="docs/vectors-phone.png" alt="Adding two vectors tip to tail on a phone" height="420"> | <img src="docs/eigenvectors-dark.png" alt="Orange lines mark the directions a matrix only stretches" height="420"> |
 
----
+## What you learn
 
-## Module Overview
-
-The modules build on each other. A module unlocks when the quiz of the previous one is passed.
-
-| # | Module | What the learner does |
-|---|--------|------------------------|
+| # | Module | What you do |
+|---|--------|-------------|
 | 1 | Vectors | Drag arrows, scale and add them, find right angles with the dot product |
-| 2 | Span and Basis | Combine two vectors, paint their span, make it collapse to a line |
-| 3 | Linear Transformations | Move the plane by dragging î and ĵ, rotate, stretch, shear, flip, combine |
-| 4 | Matrix Multiplication | Matrix times vector, two matrices in a row, why order matters |
-| 5 | Determinants | See the determinant as an area factor, including zero and negative |
-| 6 | Systems and Inverses | Lines that cross, elimination, the column picture, undoing a matrix |
-| 7 | Projections | Shadows on a line, the closest point, Gram–Schmidt |
-| 8 | Eigenvectors | Search and sweep for directions that stay on their own line |
-| 9 | SVD | Rotate, stretch, rotate, and compress a picture |
+| 2 | Span and Basis | Combine two vectors, paint everything they reach, make it collapse to a line |
+| 3 | Linear Transformations | Rotate, stretch, shear and flip the plane by moving two arrows |
+| 4 | Matrix Multiplication | Multiply a matrix by a vector, then chain two matrices and see why order matters |
+| 5 | Determinants | Watch areas grow, vanish and flip |
+| 6 | Systems and Inverses | Find where two lines cross, eliminate a variable, undo a matrix |
+| 7 | Projections | Cast shadows, find the closest point, build perpendicular vectors (Gram–Schmidt) |
+| 8 | Eigenvectors | Hunt for the directions a matrix only stretches |
+| 9 | SVD | Split any matrix into rotate, stretch, rotate, and compress a picture with it |
 
----
+Stuck on a symbol? **Symbols** in the top bar explains every one in plain words.
 
-## Core Features
+## Controls
 
-- **Guided steps**: each step has a short explanation and one task on the canvas. The task ticks itself off when it is done.
-- **Progress is remembered**: finished steps, the current step and unlocked modules are kept in the browser.
-- **Quiz per module**: answers are shuffled, and wrong ones can be tried again.
-- **Symbols and words**: a plain-language list of every symbol, grouped by module.
-- **Phone, tablet and desktop** layouts, in light and dark mode.
+| | Mouse | Touch | Keyboard |
+|---|---|---|---|
+| Move an arrow | Drag its round handle | Drag its round handle | `Tab` to the handle, then arrow keys |
+| Zoom | Scroll | Pinch | |
+| Move the view | `Alt` + drag | Drag an empty spot | |
+| Change step | Arrows in the step bar | Arrows in the step bar | `←` `→` |
 
-Lessons are built from the shared parts in `src/components/Lesson` (step card, coordinate plane, drag handles, number boxes, quiz).
+More keys: `1`–`9` opens a module, `S` symbols, `M` concept map, `D` light or dark mode.
 
----
+## Run it yourself
 
-## Design System
-
-LinearVis uses the **Plume Design System** with the following principles:
-
-### Color Palette
-
-```css
-/* Paper / Background */
---color-paper: oklch(97% 0.010 70);
-
-/* Text & Accents */
---color-ink: oklch(26% 0.010 50);
---color-accent: oklch(52% 0.150 195);
---color-sum: oklch(58% 0.130 300);
-
-/* Semantic Colors */
---color-emerald: oklch(52% 0.160 155);
---color-red: oklch(52% 0.160 25);
-```
-
-### Typography
-
-- **Display**: Satoshi / Geist
-- **Body**: Geist / Satoshi
-- **Monospace**: Geist Mono / JetBrains Mono
-
-### Responsive Layout
-
-- Fluid flex panels with adaptive sidebars
-- High-performance ResizeObserver for dynamic sizing
-- KaTeX-powered mathematical typesetting
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js v18 or higher
-- npm or yarn package manager
-
-### Installation
+You need [Node.js](https://nodejs.org) 20.19 or newer.
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-username/LinearVis.git
-cd LinearVis
-
-# Install dependencies
+git clone https://github.com/RamezCh/LinearViz.git
+cd LinearViz
 npm install
-
-# Start development server
 npm run dev
 ```
 
-### Build for Production
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts a local server that reloads as you edit |
+| `npm run build` | Checks for code that would crash, then builds into `dist/` |
+| `npm run preview` | Serves the built version |
 
-```bash
-npm run build
-```
+Every push to `main` is built and published to GitHub Pages by [`deploy.yml`](.github/workflows/deploy.yml).
 
-The production build is output to the `dist/` directory as a minified, optimized bundle.
+## How it is built
 
----
-
-## State Management Architecture
+React 19, Vite, Tailwind CSS, Zustand for saved progress and KaTeX for formulas. The canvases are plain SVG.
 
 ```mermaid
 flowchart LR
-    subgraph Store["Zustand Store"]
-        Module[Current Module]
-        Progress[Module Progress]
-        Settings[Theme Settings]
-    end
-
-    subgraph Vectors["Vector Module State"]
-        Vecs[Vector Array]
-        Selected[Selected Vector]
-        SumIds[Sum Selection]
-        Anim[Animation State]
-    end
-
-    Store --> Vectors
+    App[App.jsx] --> Shell[Shell: top bar, module list, concept map]
+    App -->|loads one at a time| Modules[modules/01 to 09]
+    Modules --> Lesson[components/Lesson: shared lesson parts]
+    Modules --> Maths[utils: matrix and number helpers]
+    Lesson --> Store[(store: progress, theme)]
+    Shell --> Store
+    Store --> Browser[(browser storage)]
 ```
 
-The application uses Zustand for global state management, with each module maintaining its own local state for interactive operations.
+| Folder | What is in it |
+|---|---|
+| `src/modules/` | One file per lesson: its steps, canvas, side panel and quiz questions |
+| `src/components/Lesson/` | Parts every lesson shares: step bar, coordinate plane, drag handles, number boxes, quiz |
+| `src/components/Shell/` | Everything around the lesson |
+| `src/data/modules.js` | Module order, titles and descriptions |
+| `src/index.css` | Colours, fonts and spacing as CSS variables, for light and dark mode |
+| `src/games/` | Mini-games that are not linked in the app yet |
 
----
+### Adding or changing a step
+
+A step is one object in a lesson's `stepDefs`:
+
+```js
+{
+  title: 'How long is it?',
+  concept: 'One or two short sentences. Formulas go between dollar signs: $a + b$.',
+  action: 'Make a exactly 5 long (hint: 3 across and 4 up)',
+  check: (now, atStart) => Math.hypot(...now.a) === 5, // true ticks the task off
+}
+```
+
+`check` compares the canvas now with how it was when the step opened. Make sure a step is not already solved when the learner arrives. The step titles are also listed in `src/data/modules.js`.
+
+## Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/RamezCh/LinearViz/issues). For code changes:
+
+1. Create a branch.
+2. Use the colour variables from `src/index.css`, so light and dark mode both work.
+3. Run `npm run build`, then try your change with the mouse, on a phone-sized screen and in dark mode.
+4. Open a pull request.
 
 ## License
 
@@ -175,17 +128,3 @@ LinearVis is distributed under a non-commercial, educational license:
 - Commercial use or monetization
 - Inclusion in paid courses or subscriptions
 - Ad-supported hosting
-
----
-
-## Contributing
-
-Contributions are welcome. Please ensure any changes align with the design system tokens defined in `src/index.css`.
-
-### Development Workflow
-
-1. Create a feature branch
-2. Make changes with proper ESLint compliance
-3. Test with `npm run dev`
-4. Build to verify production compatibility
-5. Submit a pull request

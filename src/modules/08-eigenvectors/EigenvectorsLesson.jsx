@@ -109,7 +109,7 @@ export default function EigenvectorsLesson() {
     },
     {
       title: 'Sweep around the circle',
-      concept: 'Press Sweep: $v$ turns all the way round and $Mv$ follows. Amber dots mark the places where they line up.',
+      concept: 'Press Sweep: $v$ turns all the way round and $Mv$ follows. Orange dots mark the places where they line up.',
       action: 'Press Sweep',
       check: (s) => s.swept,
       layers: ['sweep', 'eigen-lines'],
@@ -200,7 +200,7 @@ export default function EigenvectorsLesson() {
       toolbar={<LessonTopBar plane={plane} learnMode={learnMode} onToggleLearn={() => setLearnMode(m => !m)} onReset={resetAll} />}
       step={learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} onFinish={() => setQuizOpen(true)} />}
       overlay={quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
-      hints={<HintBar hints={['Drag the tip of v', 'Amber = Mv is on v\'s line', 'Scroll to zoom']} />}
+      hints={<HintBar hints={['Drag the tip of v', 'Orange = Mv is on v\'s line', 'Scroll to zoom']} />}
       panel={<>
         <PanelCard title="Does Mv stay on v's line?">
           <div className="text-sm font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
@@ -261,7 +261,7 @@ export default function EigenvectorsLesson() {
         )}
       </>}
     >
-      <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>
+      <svg ref={svgRef} className={`lesson-canvas ${drag.dragging !== null ? 'dragging' : ''}`} {...drag.handlers}>
         <PlaneGrid plane={plane} />
         <TransformedGrid plane={plane} matrix={M} color={PURPLE} opacity={0.15} />
         <PlaneAxes plane={plane} showOriginLabel={false} />
@@ -286,7 +286,7 @@ export default function EigenvectorsLesson() {
         {nonZero && <LineThrough plane={plane} dir={vShown} color={vColor} opacity={aligned ? 0.9 : 0.45} />}
         <VectorArrow plane={plane} to={Mv} color={mvColor} width={4} label="Mv" />
         <VectorArrow plane={plane} to={vShown} color={vColor} label="v" showCoords={!sweeping} />
-        {!sweeping && <DragHandle plane={plane} at={v} color={vColor} active={drag.dragging === 'v'} />}
+        {!sweeping && <DragHandle plane={plane} at={v} color={vColor} drag={drag} id="v" />}
         {aligned && (() => {
           const s = plane.toCanvas(Mv[0], Mv[1]);
           return (
