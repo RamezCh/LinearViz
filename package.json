@@ -13,11 +13,9 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
-    "autoprefixer": "^10.5.0",
     "framer-motion": "^12.40.0",
-    "katex": "^0.17.0",
+    "katex": "^0.19.1",
     "lucide-react": "^1.16.0",
-    "postcss": "^8.5.15",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "zustand": "^5.0.13"
@@ -27,11 +25,13 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.7.1",
     "eslint": "^10.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",
-    "vite": "^5.4.21"
+    "vite": "^6.4.6"
   }
 }
