@@ -3,18 +3,20 @@ import { Play } from 'lucide-react';
 import {
   LessonFrame, LessonTopBar, StepCard, HintBar, PanelCard, Slider, ModuleQuiz,
   usePlane, PlaneGrid, PlaneAxes, VectorArrow, DragHandle, TransformedGrid,
-  useDragTargets, useGuidedSteps, useAnimationClock, stage,
+  useDragTargets, useGuidedSteps, useLessonStep, useAnimationClock, stage,
 } from '../../components/Lesson';
 import { Matrix } from '../../components/UI/Math';
 import { fmt, mul2, apply2, nearMat } from '../../utils/format';
 import { svd2, rot, jacobiSVD, rebuild } from '../../utils/svd';
 
 const RED = 'var(--color-red)';
+const BLUE = 'var(--color-accent-2)';
 const GREEN = 'var(--color-emerald)';
 const PURPLE = 'var(--color-sum)';
 const AMBER = 'var(--color-amber)';
 const A_START = [[2, 1], [0.5, 1.5]];
 const N = 48;
+const K_MAX = Math.floor((N * N) / (2 * N + 1)); // more layers than this would need more numbers than the picture itself
 
 // A small grayscale picture (a face) drawn once, as rows of 0..255.
 function makeImage() {
@@ -53,7 +55,7 @@ function PixelCanvas({ rows, label }) {
     <figure className="flex flex-col items-center gap-2">
       <canvas ref={ref} width={N} height={N} aria-label={label}
         style={{ width: 'min(30vw, 280px)', height: 'min(30vw, 280px)', imageRendering: 'pixelated', borderRadius: 12, border: '1px solid var(--color-rule)' }} />
-      <figcaption className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>{label}</figcaption>
+      <figcaption className="text-xs font-semibold" style={{ color: 'var(--color-neutral)' }}>{label}</figcaption>
     </figure>
   );
 }
@@ -84,8 +86,7 @@ export default function SVDLesson() {
   const [playing, setPlaying] = useState(false);
   const [playRun, setPlayRun] = useState(0);
   const [played, setPlayed] = useState(false);
-  const [k, setK] = useState(N);
-  const [currentStep, setCurrentStep] = useState(0);
+  const [k, setK] = useState(K_MAX);
   const [learnMode, setLearnMode] = useState(true);
   const [quizOpen, setQuizOpen] = useState(false);
   const [svgRef, plane] = usePlane({ extent: 4, initialZoom: 1 });
@@ -128,15 +129,16 @@ export default function SVDLesson() {
     },
     {
       title: 'The singular values',
-      concept: `The two stretches are the singular values $\\sigma_1 \\ge \\sigma_2$: the longest and shortest radius of the ellipse. Here $\\sigma_1 = ${fmt(sig1, 2)}$ and $\\sigma_2 = ${fmt(sig2, 2)}$.`,
+      concept: `The two stretches are called singular values, $\\sigma_1$ and $\\sigma_2$ ("sigma"): the longest and shortest radius of the ellipse. Here $\\sigma_1 = ${fmt(sig1, 2)}$ and $\\sigma_2 = ${fmt(sig2, 2)}$.`,
       action: 'Make σ₂ = 0, so the ellipse collapses to a line',
       check: (st) => st.sig2 < 1e-9,
       mode: 'circle',
     },
     {
       title: 'The directions',
-      concept: 'The red and amber marks start perpendicular on the circle (the input directions) and land on the ellipse\'s axes, still perpendicular, stretched by $\\sigma_1$ and $\\sigma_2$. Every matrix has such a pair.',
-      action: 'Make the ellipse a circle again (σ₁ = σ₂)',
+      concept: 'The dashed blue and amber arrows are two directions on the starting circle, at a right angle. $A$ sends them to the solid ones: the axes of the ellipse, still at a right angle, stretched by $\\sigma_1$ and $\\sigma_2$. Every matrix has such a pair.',
+      inputs: true,
+      action: 'Make σ₁ = σ₂, so the ellipse becomes a circle (hint: two columns at a right angle, equally long)',
       check: (st) => Math.abs(st.sig1 - st.sig2) < 1e-9 && st.sig1 > 0,
       mode: 'circle',
     },
@@ -154,10 +156,17 @@ export default function SVDLesson() {
     },
   ];
 
+  const [currentStep, setCurrentStep] = useLessonStep(stepDefs.length);
   const steps = useGuidedSteps(stepDefs, currentStep, { A, played, sig1, sig2, k });
   const def = learnMode ? stepDefs[currentStep] : stepDefs[stepDefs.length - 1];
 
-  useEffect(() => { setPlaying(false); }, [currentStep]);
+  useEffect(() => {
+    setPlaying(false);
+    setPlayed(false);
+    if (!learnMode) return;
+    if (currentStep <= 3) setA(A_START);
+    if (currentStep === 4) setK(K_MAX);
+  }, [currentStep, learnMode]);
   useEffect(() => {
     if (playing && t >= 1) {
       const done = setTimeout(() => setPlaying(false), 1000);
@@ -172,6 +181,10 @@ export default function SVDLesson() {
     onDrag: (id, x, y) => setA(m => (id === 'c1' ? [[x, m[0][1]], [y, m[1][1]]] : [[m[0][0], x], [m[1][0], y]])),
   });
 
+  // Ideas appear on screen only once their step has introduced them.
+  const showMoves = !learnMode || currentStep >= 1;
+  const showSigma = !learnMode || currentStep >= 2;
+
   const ellipse = Array.from({ length: 97 }, (_, i) => {
     const a = (i / 96) * 2 * Math.PI;
     const p = apply2(shown, [Math.cos(a), Math.sin(a)]);
@@ -179,7 +192,7 @@ export default function SVDLesson() {
     return `${c.x},${c.y}`;
   }).join(' ');
 
-  const resetAll = () => { setA(A_START); setK(N); setPlaying(false); plane.setZoom(1); plane.resetPan(); };
+  const resetAll = () => { setA(A_START); setK(K_MAX); setPlaying(false); plane.resetView(); };
   const stageLabels = [`1. Rotate (Vᵀ)`, `2. Stretch (Σ: ${fmt(s.sx, 2)}, ${fmt(Math.abs(s.sy), 2)})`, `3. Rotate (U)`];
 
   return (
@@ -187,13 +200,13 @@ export default function SVDLesson() {
       toolbar={<LessonTopBar plane={def.mode === 'circle' ? plane : null} learnMode={learnMode} onToggleLearn={() => setLearnMode(m => !m)} onReset={resetAll} />}
       step={learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} onFinish={() => setQuizOpen(true)} />}
       overlay={quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
-      hints={<HintBar hints={def.mode === 'image' ? ['Drag the k slider'] : ['Drag the red and green column tips', 'Press Play', 'Scroll to zoom']} />}
+      hints={<HintBar hints={def.mode === 'image' ? ['Drag the k slider'] : ['Drag the red and green column tips', ...(showMoves ? ['Press Play'] : []), 'Scroll to zoom']} />}
       panel={def.mode === 'image' ? <>
         <PanelCard title="Keep k singular values">
-          <Slider label="k" ariaLabel="k" value={k} onChange={(v) => setK(Math.round(v))} min={1} max={N} step={1} color={PURPLE} format={(v) => `k = ${v}`} />
-          <div className="text-xs font-mono mt-2 space-y-0.5" style={{ color: 'var(--color-ink)' }}>
+          <Slider label="k" ariaLabel="k" value={k} onChange={(v) => setK(Math.round(v))} min={1} max={K_MAX} step={1} color={PURPLE} format={(v) => `k = ${v}`} />
+          <div className="text-sm font-mono mt-2 space-y-0.5" style={{ color: 'var(--color-ink)' }}>
             <div>numbers stored: <b>{k * (2 * N + 1)}</b></div>
-            <div style={{ color: 'var(--color-muted)' }}>original: {N * N} ({Math.round((100 * k * (2 * N + 1)) / (N * N))}%)</div>
+            <div style={{ color: 'var(--color-neutral)' }}>original: {N * N} ({Math.round((100 * k * (2 * N + 1)) / (N * N))}%)</div>
           </div>
         </PanelCard>
         <PanelCard title="Biggest singular values">
@@ -203,7 +216,7 @@ export default function SVDLesson() {
                 style={{ height: `${Math.max(2, (100 * c.sigma) / comps[0].sigma)}%`, backgroundColor: i < k ? PURPLE : 'var(--color-rule)' }} />
             ))}
           </div>
-          <p className="text-xs mt-2" style={{ color: 'var(--color-muted)' }}>The first few are far bigger than the rest: they hold most of the picture.</p>
+          <p className="text-sm mt-2" style={{ color: 'var(--color-neutral)' }}>The first few are far bigger than the rest: they hold most of the picture.</p>
         </PanelCard>
       </> : <>
         <PanelCard title="Matrix A">
@@ -215,7 +228,7 @@ export default function SVDLesson() {
             ))}
           </div>
         </PanelCard>
-        <PanelCard title="A = U Σ Vᵀ">
+        {showMoves && <PanelCard title="A = U Σ Vᵀ">
           <button onClick={() => { setPlayed(true); setPlaying(true); setPlayRun(r => r + 1); }}
             className="w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5"
             style={{ backgroundColor: PURPLE, color: 'var(--color-paper)' }}>
@@ -224,20 +237,20 @@ export default function SVDLesson() {
           <div className="mt-2 space-y-1">
             {stageLabels.map((l, i) => (
               <div key={i} className="text-xs px-2 py-1 rounded-md font-semibold"
-                style={{ backgroundColor: phase === i + 1 ? AMBER : 'var(--color-paper)', color: phase === i + 1 ? 'var(--color-paper)' : 'var(--color-muted)' }}>{l}</div>
+                style={{ backgroundColor: phase === i + 1 ? AMBER : 'var(--color-paper)', color: phase === i + 1 ? 'var(--color-paper)' : 'var(--color-neutral)' }}>{l}</div>
             ))}
           </div>
-        </PanelCard>
-        <PanelCard title="Singular values">
+        </PanelCard>}
+        {showSigma && <PanelCard title="Singular values">
           <div className="text-sm font-mono" style={{ color: 'var(--color-ink)' }}>
             σ₁ = <b>{fmt(sig1, 2)}</b> · σ₂ = <b>{fmt(sig2, 2)}</b>
           </div>
-          <p className="text-xs mt-1" style={{ color: 'var(--color-muted)' }}>Longest and shortest radius of the ellipse.{s.sy < -1e-9 ? ' A also flips the plane.' : ''}</p>
-        </PanelCard>
+          <p className="text-sm mt-1" style={{ color: 'var(--color-neutral)' }}>Longest and shortest radius of the ellipse.{s.sy < -1e-9 ? ' A also flips the plane.' : ''}</p>
+        </PanelCard>}
       </>}
     >
       {def.mode === 'image' ? (
-        <div className="w-full h-full flex items-center justify-center gap-8 p-6" style={{ backgroundColor: 'var(--color-paper)' }}>
+        <div className="w-full h-full flex items-center justify-center gap-4 md:gap-8 p-4 md:p-6" style={{ backgroundColor: 'var(--color-paper)' }}>
           <PixelCanvas rows={image} label={`Original: ${N * N} numbers`} />
           <PixelCanvas rows={approx} label={`Rebuilt from k = ${k}`} />
         </div>
@@ -247,13 +260,19 @@ export default function SVDLesson() {
           <TransformedGrid plane={plane} matrix={shown} color={PURPLE} opacity={0.15} />
           <PlaneAxes plane={plane} showOriginLabel={false} />
           {(() => { const o = plane.toCanvas(0, 0); return <circle cx={o.x} cy={o.y} r={plane.ppu} fill="none" stroke="var(--color-neutral)" strokeDasharray="4 4" strokeOpacity="0.6" />; })()}
-          <polygon points={ellipse} fill={PURPLE} fillOpacity="0.15" stroke={PURPLE} strokeWidth="2.5" />
-          <VectorArrow plane={plane} to={Av1} color={RED} width={3} label={!playing ? 'σ₁u₁' : ''} labelOffset={[10, -12]} />
-          <VectorArrow plane={plane} to={Av2} color={AMBER} width={3} label={!playing ? 'σ₂u₂' : ''} labelOffset={[10, -12]} />
+          <polygon points={ellipse} fill={PURPLE} fillOpacity="0.15" stroke={PURPLE} strokeWidth="2.5" strokeLinejoin="round" />
+          {def.inputs && !playing && (
+            <g>
+              <VectorArrow plane={plane} to={v1} color={BLUE} width={2} dashed />
+              <VectorArrow plane={plane} to={v2} color={AMBER} width={2} dashed />
+            </g>
+          )}
+          {showMoves && <VectorArrow plane={plane} to={Av1} color={BLUE} width={3} label={playing || !showSigma ? undefined : 'σ₁'} />}
+          {showMoves && <VectorArrow plane={plane} to={Av2} color={AMBER} width={3} label={playing || !showSigma || sig2 < 1e-9 ? undefined : 'σ₂'} />}
           {!playing && (
-            <g opacity="0.55">
-              <VectorArrow plane={plane} to={col1} color={RED} width={1.5} dashed />
-              <VectorArrow plane={plane} to={col2} color={GREEN} width={1.5} dashed />
+            <g opacity="0.8">
+              <VectorArrow plane={plane} to={col1} color={RED} width={1.5} label="col 1" />
+              <VectorArrow plane={plane} to={col2} color={GREEN} width={1.5} label="col 2" />
               <DragHandle plane={plane} at={col1} color={RED} active={drag.dragging === 'c1'} />
               <DragHandle plane={plane} at={col2} color={GREEN} active={drag.dragging === 'c2'} />
             </g>

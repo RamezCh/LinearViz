@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import {
   LessonFrame, LessonTopBar, StepCard, HintBar, PanelCard, Slider, ModuleQuiz,
   usePlane, PlaneGrid, PlaneAxes, VectorArrow, DragHandle, LineThrough,
-  useDragTargets, useGuidedSteps, useAnimationClock, stage,
+  useDragTargets, useGuidedSteps, useLessonStep, useAnimationClock, stage,
 } from '../../components/Lesson';
-import { fmt, dot2, nearVec } from '../../utils/format';
+import { fmt, par, dot2, cross2, nearVec } from '../../utils/format';
 
 const BLUE = 'var(--color-accent-2)';
 const RED = 'var(--color-red)';
@@ -45,12 +45,10 @@ export default function ProjectionsLesson() {
   const [u, setU] = useState([3, 1]);
   const [b, setB] = useState([1, 3]);
   const [qT, setQT] = useState(0.5);
-  const [bAtEntry, setBAtEntry] = useState([1, 3]);
   const [v1, setV1] = useState([3, 1]);
   const [v2, setV2] = useState([1, 2]);
   const [gsDone, setGsDone] = useState(false);
   const [normDone, setNormDone] = useState(false);
-  const [currentStep, setCurrentStep] = useState(0);
   const [learnMode, setLearnMode] = useState(true);
   const [quizOpen, setQuizOpen] = useState(false);
   const [svgRef, plane] = usePlane({ extent: 5, initialZoom: 1 });
@@ -80,7 +78,7 @@ export default function ProjectionsLesson() {
   const stepDefs = [
     {
       title: 'Perpendicular vectors',
-      concept: `From module 1: two vectors are perpendicular exactly when their dot product is 0. Here $b \\cdot u = ${fmt(b[0])} \\cdot ${fmt(u[0])} + ${fmt(b[1])} \\cdot ${fmt(u[1])} = ${fmt(bu)}$.`,
+      concept: `From module 1: two vectors are perpendicular exactly when their dot product is 0. Here $b \\cdot u = ${par(b[0])} \\cdot ${par(u[0])} + ${par(b[1])} \\cdot ${par(u[1])} = ${fmt(bu)}$.`,
       action: 'Make b perpendicular to u',
       check: (s) => s.bu === 0 && (s.b[0] !== 0 || s.b[1] !== 0),
       mode: 'proj', layers: [],
@@ -88,15 +86,15 @@ export default function ProjectionsLesson() {
     {
       title: 'A shadow on a line',
       concept: 'Shine a light straight down onto the line through $u$. The shadow of $b$ is its projection $p$: the point on the line right under the tip of $b$.',
-      action: 'Drag b until its shadow is exactly twice as long as u',
-      check: (s) => Math.abs(s.k - 2) < 1e-9,
+      action: 'Drag b until its shadow p lands exactly on the tip of u',
+      check: (s) => Math.abs(s.k - 1) < 1e-9,
       mode: 'proj', layers: ['line', 'proj'],
     },
     {
       title: 'The leftover is perpendicular',
       concept: `The part of $b$ that is left over, $e = b - p$, always meets the line at a right angle. Check the panel: $e \\cdot u$ stays 0 wherever you drag $b$.`,
       action: 'Drag b somewhere new and check that e · u is still 0',
-      check: (s) => !nearVec(s.b, s.bAtEntry),
+      check: (s, e) => !nearVec(s.b, e.b),
       mode: 'proj', layers: ['line', 'proj', 'err'],
     },
     {
@@ -134,14 +132,18 @@ export default function ProjectionsLesson() {
     },
   ];
 
-  const steps = useGuidedSteps(stepDefs, currentStep, { b, bu, k, bAtEntry, qT, gsDone, normDone });
+  const [currentStep, setCurrentStep] = useLessonStep(stepDefs.length);
+  const steps = useGuidedSteps(stepDefs, currentStep, { b, bu, k, qT, gsDone, normDone });
   const def = learnMode ? stepDefs[currentStep] : stepDefs[stepDefs.length - 1];
   const has = (l) => def.layers?.includes(l);
 
   useEffect(() => {
     if (!learnMode) return;
-    setBAtEntry(b);
+    if (currentStep <= 3) { setU([3, 1]); setB([1, 3]); }
+    if (currentStep === 4) { setU([3, 1]); setB([1, 2]); setQT(-1); }
     if (currentStep === 5) { setGsDone(false); setNormDone(false); }
+    if (currentStep === 6) { setGsDone(true); setNormDone(false); }
+    if ((currentStep === 5 || currentStep === 6) && cross2(v1, v2) === 0) { setV1([3, 1]); setV2([1, 2]); }
     // Only when the step changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStep, learnMode]);
@@ -161,24 +163,26 @@ export default function ProjectionsLesson() {
 
   const resetAll = () => {
     setU([3, 1]); setB([1, 3]); setQT(0.5); setV1([3, 1]); setV2([1, 2]); setGsDone(false); setNormDone(false);
-    plane.setZoom(1); plane.resetPan();
+    plane.resetView();
   };
   const ud = unit(u);
+  const parallel = cross2(v1, v2) === 0;
 
   return (
     <LessonFrame
       toolbar={<LessonTopBar plane={plane} learnMode={learnMode} onToggleLearn={() => setLearnMode(m => !m)} onReset={resetAll} />}
       step={learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} onFinish={() => setQuizOpen(true)} />}
       overlay={quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
-      hints={<HintBar hints={def.mode === 'gs' ? ['Drag v₁ and v₂ before pressing the button', 'Scroll to zoom'] : ['Drag the tips of u and b', 'Scroll to zoom', 'Alt+drag to pan']} />}
+      hints={<HintBar hints={def.mode === 'gs' ? ['Drag v₁ and v₂ before pressing the button', 'Scroll to zoom'] : ['Drag the tips of u and b', 'Scroll to zoom', 'Alt+drag to move the view']} />}
       panel={def.mode === 'gs' ? <>
         <PanelCard title="Gram–Schmidt">
-          <div className="text-xs font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
+          <div className="text-sm font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
             <div>shadow of v₂ on v₁ = {fmt(k2, 2)}·v₁</div>
             <div>new v₂ = v₂ − shadow = ({fmt(w2[0], 2)}, {fmt(w2[1], 2)})</div>
             <div>v₁ · new v₂ = <b style={{ color: GREEN }}>{fmt(dot2(v1, w2), 2)}</b></div>
           </div>
-          <button onClick={() => setGsDone(true)} disabled={gsDone}
+          {parallel && <p className="text-sm mt-2" style={{ color: RED }}>v₁ and v₂ are on one line, so nothing would be left. Drag one of them away.</p>}
+          <button onClick={() => setGsDone(true)} disabled={gsDone || parallel}
             className="w-full mt-3 px-3 py-2 rounded-lg text-xs font-semibold"
             style={{ backgroundColor: AMBER, color: 'var(--color-paper)', opacity: gsDone ? 0.5 : 1 }}>
             Remove the shadow
@@ -195,7 +199,7 @@ export default function ProjectionsLesson() {
         </PanelCard>
         {normDone && (
           <PanelCard title="Orthonormal basis">
-            <div className="text-xs font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
+            <div className="text-sm font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
               <div>q₁ = ({fmt(unit(v1)[0], 2)}, {fmt(unit(v1)[1], 2)})</div>
               <div>q₂ = ({fmt(unit(w2)[0], 2)}, {fmt(unit(w2)[1], 2)})</div>
               <div>lengths: 1 and 1 · q₁ · q₂ = 0</div>
@@ -210,8 +214,8 @@ export default function ProjectionsLesson() {
         </PanelCard>
         {(has('proj') || has('err')) && (
           <PanelCard title="Projection">
-            <div className="text-xs font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
-              <div>(b·u)/(u·u) = {fmt(bu)}/{fmt(uu)} = {fmt(k, 2)}</div>
+            <div className="text-sm font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
+              {(!learnMode || currentStep >= 3) && <div>(b·u)/(u·u) = {fmt(bu)}/{fmt(uu)} = {fmt(k, 2)}</div>}
               <div><b style={{ color: AMBER }}>p</b> = ({fmt(p[0], 2)}, {fmt(p[1], 2)})</div>
               {has('err') && <div><b style={{ color: PURPLE }}>e</b> = b − p = ({fmt(e[0], 2)}, {fmt(e[1], 2)})</div>}
               {has('err') && <div>e · u = <b style={{ color: GREEN }}>{fmt(dot2(e, u), 2)}</b></div>}
@@ -221,8 +225,8 @@ export default function ProjectionsLesson() {
         {has('q') && (
           <PanelCard title="Point Q on the line">
             <Slider label="Q = t·u" ariaLabel="Q position" value={qT} onChange={setQT} min={-2} max={3} step={0.25} color={AMBER} format={(v) => `t = ${fmt(v, 2)}`} />
-            <div className="text-xs font-mono mt-2" style={{ color: 'var(--color-ink)' }}>distance from b to Q: <b>{fmt(dist(Q), 2)}</b></div>
-            <div className="text-xs font-mono" style={{ color: 'var(--color-muted)' }}>shortest possible: {fmt(dist(p), 2)}</div>
+            <div className="text-sm font-mono mt-2" style={{ color: 'var(--color-ink)' }}>distance from b to Q: <b>{fmt(dist(Q), 2)}</b></div>
+            <div className="text-sm font-mono" style={{ color: 'var(--color-neutral)' }}>shortest possible: {fmt(dist(p), 2)}</div>
           </PanelCard>
         )}
       </>}

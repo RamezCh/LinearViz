@@ -17,6 +17,8 @@ export const useStore = create(
         9: { completed: false, stepsCompleted: 0 },
       },
       unlockedModules: { 1: true, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false },
+      // Per module: { step, done: [step indexes] }
+      lessonState: {},
       guidedMode: true,
       darkMode: true,
       sidebarCollapsed: false,
@@ -32,6 +34,15 @@ export const useStore = create(
           }
         }
       },
+
+      setLessonStep: (id, step) => set((s) => ({
+        lessonState: { ...s.lessonState, [id]: { step, done: s.lessonState[id]?.done ?? [] } },
+      })),
+      markStepDone: (id, step) => set((s) => {
+        const cur = s.lessonState[id] ?? { step, done: [] };
+        if (cur.done.includes(step)) return {};
+        return { lessonState: { ...s.lessonState, [id]: { ...cur, done: [...cur.done, step] } } };
+      }),
 
       unlockNextModule: () => {
         const { currentModule, unlockedModules } = get();
@@ -212,6 +223,7 @@ export const useStore = create(
       partialize: (state) => ({
         currentModule: state.currentModule,
         moduleProgress: state.moduleProgress,
+        lessonState: state.lessonState,
         unlockedModules: state.unlockedModules,
         guidedMode: state.guidedMode,
         darkMode: state.darkMode,

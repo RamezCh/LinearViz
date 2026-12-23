@@ -3,9 +3,9 @@ import { RotateCw } from 'lucide-react';
 import {
   LessonFrame, LessonTopBar, StepCard, HintBar, PanelCard, MatrixInput, ModuleQuiz,
   usePlane, PlaneGrid, PlaneAxes, VectorArrow, DragHandle, TransformedGrid, LineThrough,
-  useDragTargets, useGuidedSteps, useAnimationClock,
+  useDragTargets, useGuidedSteps, useLessonStep, useAnimationClock,
 } from '../../components/Lesson';
-import { fmt, apply2, cross2, nearMat } from '../../utils/format';
+import { fmt, apply2, cross2, nearMat, nearVec } from '../../utils/format';
 
 const PURPLE = 'var(--color-sum)';
 const AMBER = 'var(--color-amber)';
@@ -17,6 +17,12 @@ const PRESETS = {
   flip: { label: 'Flip', m: [[0, 1], [1, 0]] },
   squash: { label: 'Squash', m: [[1, 1], [1, 1]] },
   rotate: { label: 'Rotate 90°', m: [[0, -1], [1, 0]] },
+};
+
+// "λ² − 4λ + 3" with proper signs, skipping zero terms.
+const polyText = (T, D, l, sq = '^2') => {
+  const term = (n, s, hideOne) => (Math.abs(n) < 1e-9 ? '' : ` ${n < 0 ? '−' : '+'} ${hideOne && Math.abs(Math.abs(n) - 1) < 1e-9 ? '' : fmt(Math.abs(n), 2)}${s}`);
+  return `${l}${sq}${term(-T, l, true)}${term(D, '')}`;
 };
 
 // Real eigenvalues with a unit eigenvector each, or [] when they are complex.
@@ -71,8 +77,6 @@ export default function EigenvectorsLesson() {
   const [sweeping, setSweeping] = useState(false);
   const [sweepRun, setSweepRun] = useState(0);
   const [swept, setSwept] = useState(false);
-  const [vAtEntry, setVAtEntry] = useState([1, 0]);
-  const [currentStep, setCurrentStep] = useState(0);
   const [learnMode, setLearnMode] = useState(true);
   const [quizOpen, setQuizOpen] = useState(false);
   const [svgRef, plane] = usePlane({ extent: 5, initialZoom: 1 });
@@ -93,19 +97,19 @@ export default function EigenvectorsLesson() {
       title: 'Most vectors change direction',
       concept: 'Drag $v$. The matrix sends it to $Mv$ (purple). Usually $Mv$ points off the dashed line through $v$: the matrix knocks it onto a new direction.',
       action: 'Drag v somewhere new',
-      check: (s) => s.v[0] !== s.vAtEntry[0] || s.v[1] !== s.vAtEntry[1],
+      check: (s, e) => !nearVec(s.v, e.v),
       layers: [],
     },
     {
       title: 'Special directions',
-      concept: 'For a few directions, $Mv$ stays on the line through $v$: $Mv = \\lambda v$. Those vectors are eigenvectors, and the number $\\lambda$ is the eigenvalue: how much they get stretched.',
+      concept: 'For a few directions, $Mv$ stays on the line through $v$: $Mv = \\lambda v$. Those vectors are eigenvectors, and the number $\\lambda$ ("lambda") is the eigenvalue: how much they get stretched.',
       action: 'Find a v whose Mv lands on v\'s dashed line',
       check: (s) => s.aligned && !s.sweeping,
       layers: [],
     },
     {
       title: 'Sweep around the circle',
-      concept: 'Press Sweep: $v$ turns all the way round and $Mv$ follows. The amber lines mark the directions where they line up.',
+      concept: 'Press Sweep: $v$ turns all the way round and $Mv$ follows. Amber dots mark the places where they line up.',
       action: 'Press Sweep',
       check: (s) => s.swept,
       layers: ['sweep', 'eigen-lines'],
@@ -137,10 +141,11 @@ export default function EigenvectorsLesson() {
     },
     {
       title: 'Computing them',
-      concept: `On paper: $Mv = \\lambda v$ has a non-zero answer only when $\\det(M - \\lambda I) = 0$. For $2 \\times 2$ that is $\\lambda^2 - (a + d)\\lambda + (ad - bc) = 0$. Here: $\\lambda^2 - ${fmt(eig.T, 2)}\\lambda + ${fmt(eig.D, 2)} = 0$.`,
+      concept: `On paper: $Mv = \\lambda v$ has a non-zero answer only when $\\det(M - \\lambda I) = 0$. For $2 \\times 2$ that is $\\lambda^2 - (a + d)\\lambda + (ad - bc) = 0$. Here: $${polyText(eig.T, eig.D, '\\lambda')} = 0$.`,
       action: 'Type your own matrix and read its eigenvalues',
       check: (s) => !s.presetKey,
       layers: ['eigen-lines', 'eigen', 'presets', 'poly'],
+      reset: 'stretch',
     },
     {
       title: 'Explore',
@@ -149,13 +154,14 @@ export default function EigenvectorsLesson() {
     },
   ];
 
-  const steps = useGuidedSteps(stepDefs, currentStep, { v, vAtEntry, aligned, sweeping, swept, lambda, presetKey });
+  const [currentStep, setCurrentStep] = useLessonStep(stepDefs.length);
+  const steps = useGuidedSteps(stepDefs, currentStep, { v, aligned, sweeping, swept, lambda, presetKey });
   const def = learnMode ? stepDefs[currentStep] : stepDefs[stepDefs.length - 1];
   const has = (l) => def.layers.includes(l);
 
   useEffect(() => {
     if (!learnMode) return;
-    setVAtEntry(v);
+    if (currentStep === 1 || currentStep === 3) setV([1, 0]); // not an eigenvector
     setSweeping(false);
     const d = stepDefs[currentStep];
     if (d.reset) setM(PRESETS[d.reset].m);
@@ -178,7 +184,8 @@ export default function EigenvectorsLesson() {
     onDrag: (_id, x, y) => setV([x, y]),
   });
 
-  const resetAll = () => { setM(PRESETS.stretch.m); setV([1, 0]); setSwept(false); setSweeping(false); plane.setZoom(1); plane.resetPan(); };
+  const resetAll = () => { setM(PRESETS.stretch.m); setV([1, 0]); setSwept(false); setSweeping(false); plane.resetView(); };
+  const every = M[0][1] === 0 && M[1][0] === 0 && M[0][0] === M[1][1];
   const mvColor = aligned ? AMBER : PURPLE;
   const vColor = aligned ? AMBER : INK;
 
@@ -196,12 +203,12 @@ export default function EigenvectorsLesson() {
       hints={<HintBar hints={['Drag the tip of v', 'Amber = Mv is on v\'s line', 'Scroll to zoom']} />}
       panel={<>
         <PanelCard title="Does Mv stay on v's line?">
-          <div className="text-xs font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
+          <div className="text-sm font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
             <div>v = ({fmt(vShown[0], 2)}, {fmt(vShown[1], 2)})</div>
             <div style={{ color: mvColor }}>Mv = ({fmt(Mv[0], 2)}, {fmt(Mv[1], 2)})</div>
           </div>
           <div className="text-center py-1.5 mt-2 rounded-lg text-sm font-semibold"
-            style={{ backgroundColor: aligned ? 'color-mix(in oklch, var(--color-amber) 18%, transparent)' : 'var(--color-paper)', color: aligned ? AMBER : 'var(--color-muted)' }}>
+            style={{ backgroundColor: aligned ? 'color-mix(in oklch, var(--color-amber) 18%, transparent)' : 'var(--color-paper)', color: aligned ? AMBER : 'var(--color-neutral)' }}>
             {aligned ? `Yes! Mv = ${fmt(lambda, 2)} · v` : nonZero ? 'No, it changed direction' : 'v is zero'}
           </div>
         </PanelCard>
@@ -233,19 +240,21 @@ export default function EigenvectorsLesson() {
 
         {has('eigen') && (
           <PanelCard title="Eigenvalues">
-            {eig.pairs.length ? (
-              <div className="text-xs font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
+            {every ? (
+              <p className="text-sm" style={{ color: 'var(--color-ink)' }}>λ = <b style={{ color: AMBER }}>{fmt(M[0][0], 2)}</b> for every direction: this matrix only scales.</p>
+            ) : eig.pairs.length ? (
+              <div className="text-sm font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
                 {eig.pairs.map((p, i) => (
                   <div key={i}>λ{eig.pairs.length > 1 ? (i === 0 ? '₁' : '₂') : ''} = <b style={{ color: AMBER }}>{fmt(p.l, 2)}</b> along ({fmt(p.v[0], 2)}, {fmt(p.v[1], 2)})</div>
                 ))}
               </div>
             ) : (
-              <p className="text-xs" style={{ color: 'var(--color-muted)' }}>None that are real numbers: every direction turns.</p>
+              <p className="text-sm" style={{ color: 'var(--color-neutral)' }}>None that are real numbers: every direction turns.</p>
             )}
             {has('poly') && (
-              <div className="text-xs font-mono mt-2 pt-2 border-t" style={{ color: 'var(--color-muted)', borderColor: 'var(--color-rule)' }}>
-                λ² − {fmt(eig.T, 2)}λ + {fmt(eig.D, 2)} = 0
-                <div>discriminant = {fmt(eig.disc, 2)} {eig.disc < 0 ? '(< 0: complex)' : ''}</div>
+              <div className="text-sm font-mono mt-2 pt-2 border-t" style={{ color: 'var(--color-neutral)', borderColor: 'var(--color-rule)' }}>
+                {polyText(eig.T, eig.D, 'λ', '²')} = 0
+                {eig.disc < 0 && <div>no real number solves this</div>}
               </div>
             )}
           </PanelCard>
@@ -257,7 +266,7 @@ export default function EigenvectorsLesson() {
         <TransformedGrid plane={plane} matrix={M} color={PURPLE} opacity={0.15} />
         <PlaneAxes plane={plane} showOriginLabel={false} />
 
-        {has('eigen-lines') && (swept || currentStep > 2 || !learnMode) && eig.pairs.map((p, i) => (
+        {has('eigen-lines') && (swept || currentStep > 2 || !learnMode) && !every && eig.pairs.map((p, i) => (
           <LineThrough key={i} plane={plane} dir={p.v} color={AMBER} opacity={0.7} dashed={false} width={3} />
         ))}
 
@@ -275,7 +284,7 @@ export default function EigenvectorsLesson() {
         })()}
 
         {nonZero && <LineThrough plane={plane} dir={vShown} color={vColor} opacity={aligned ? 0.9 : 0.45} />}
-        <VectorArrow plane={plane} to={Mv} color={mvColor} width={4} label="Mv" labelOffset={[12, -14]} />
+        <VectorArrow plane={plane} to={Mv} color={mvColor} width={4} label="Mv" />
         <VectorArrow plane={plane} to={vShown} color={vColor} label="v" showCoords={!sweeping} />
         {!sweeping && <DragHandle plane={plane} at={v} color={vColor} active={drag.dragging === 'v'} />}
         {aligned && (() => {

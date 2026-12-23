@@ -4,7 +4,7 @@ import { Fragment } from 'react';
 export default function HintBar({ hints = [], children }) {
   return (
     <div
-      className="px-4 py-1.5 text-xs flex items-center justify-center gap-3 border-t flex-shrink-0"
+      className="px-4 py-1.5 text-xs hidden md:flex items-center justify-center gap-3 border-t flex-shrink-0"
       style={{ backgroundColor: 'var(--color-paper-2)', borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
     >
       {hints.map((h, i) => (

@@ -1,9 +1,9 @@
-// A card in the right-hand panel, with an optional small uppercase title.
+// A card in the right-hand panel, with an optional small title.
 export function PanelTitle({ children, className = 'mb-2' }) {
   return (
     <div
-      className={`font-semibold text-xs ${className}`}
-      style={{ color: 'var(--color-neutral)', textTransform: 'uppercase', letterSpacing: '0.07em' }}
+      className={`font-semibold text-sm ${className}`}
+      style={{ color: 'var(--color-neutral)', letterSpacing: '0.01em' }}
     >
       {children}
     </div>

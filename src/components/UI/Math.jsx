@@ -3,8 +3,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
 // Column colours: first column = where î lands (red), second = ĵ (green).
-// Hex versions of --color-red / --color-emerald, since KaTeX \color needs hex.
-const MATRIX_COL_COLORS = ['#b33736', '#00823c'];
+const MATRIX_COL_COLORS = ['var(--color-red)', 'var(--color-emerald)'];
 
 export function Math({ tex, block = false, className = '', style = {} }) {
   const html = useMemo(() => {
@@ -134,7 +133,7 @@ export function MatrixDisplay({ matrix, highlight = null, className = '' }) {
 
   const fmt = (v) => (typeof v === 'number' ? v.toFixed(2).replace(/\.?0+$/, '') || '0' : v);
 
-  const latexStr = `\\begin{pmatrix} ${matrix[0].map((v, j) => `\\color{${getColor(0, j)}}{${fmt(v)}}`).join(' & ')} \\\\ ${matrix[1].map((v, j) => `\\color{${getColor(1, j)}}{${fmt(v)}}`).join(' & ')} \\end{pmatrix}`;
+  const latexStr = `\\begin{pmatrix} ${matrix[0].map((v, j) => `\\htmlStyle{color: ${getColor(0, j)}}{${fmt(v)}}`).join(' & ')} \\\\ ${matrix[1].map((v, j) => `\\htmlStyle{color: ${getColor(1, j)}}{${fmt(v)}}`).join(' & ')} \\end{pmatrix}`;
 
   return (
     <span
@@ -146,7 +145,7 @@ export function MatrixDisplay({ matrix, highlight = null, className = '' }) {
         fontWeight: '600',
       }}
       dangerouslySetInnerHTML={{
-        __html: katex.renderToString(latexStr, { displayMode: false, throwOnError: false, trust: true })
+        __html: katex.renderToString(latexStr, { displayMode: false, throwOnError: false, trust: true, strict: false })
       }}
     />
   );
@@ -173,13 +172,13 @@ export function Matrix({ matrix, name = 'M', highlight = null }) {
 
   const fmt = (v) => v.toFixed(2).replace(/\.?0+$/, '') || '0';
 
-  const latexStr = `${name} = \\begin{pmatrix} ${safeMatrix[0].map((v, j) => `\\color{${getColor(0, j)}}{${fmt(v)}}`).join(' & ')} \\\\ ${safeMatrix[1].map((v, j) => `\\color{${getColor(1, j)}}{${fmt(v)}}`).join(' & ')} \\end{pmatrix}`;
+  const latexStr = `${name} = \\begin{pmatrix} ${safeMatrix[0].map((v, j) => `\\htmlStyle{color: ${getColor(0, j)}}{${fmt(v)}}`).join(' & ')} \\\\ ${safeMatrix[1].map((v, j) => `\\htmlStyle{color: ${getColor(1, j)}}{${fmt(v)}}`).join(' & ')} \\end{pmatrix}`;
 
   return (
     <span
       style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
       dangerouslySetInnerHTML={{
-        __html: katex.renderToString(latexStr, { displayMode: false, throwOnError: false, trust: true })
+        __html: katex.renderToString(latexStr, { displayMode: false, throwOnError: false, trust: true, strict: false })
       }}
     />
   );

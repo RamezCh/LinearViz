@@ -12,13 +12,13 @@ export default function LessonTopBar({ plane, learnMode, onToggleLearn, onReset,
           <IconButton onClick={plane.zoomOut} title="Zoom Out" icon={ZoomOut} />
           <ToolbarReadout>{Math.round(plane.zoom * 100)}%</ToolbarReadout>
           <IconButton onClick={plane.zoomIn} title="Zoom In" icon={ZoomIn} />
-          <IconButton onClick={plane.resetPan} title="Re-centre" icon={Move} />
+          <IconButton onClick={plane.resetView} title="Reset view" icon={Move} />
         </div>
       )}
       <ToolbarSpacer />
       {children}
       <ToggleChip active={learnMode} onClick={onToggleLearn}>Learn</ToggleChip>
-      {onReset && <IconButton onClick={onReset} title="Reset" icon={RotateCcw} />}
+      {onReset && <IconButton onClick={onReset} title="Start this canvas over" icon={RotateCcw} />}
     </LessonToolbar>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Check, X, ArrowRight, RotateCcw } from 'lucide-react';
 import { InlineText } from '../UI/Math';
 import { useStore } from '../../store/useStore';
@@ -6,13 +6,28 @@ import { modules } from '../../data/modules';
 
 /*
  * End-of-module check. questions: [{ q, options: [..], answer: index, why }]
+ * Answers are shown in a random order, new each time the quiz opens.
  * Text supports $...$ KaTeX. Passing (all correct) marks the module complete
  * and unlocks the next one.
  */
+const shuffled = (n) => {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
 export default function ModuleQuiz({ questions, onClose }) {
   const { currentModule, completeCurrentModule, setCurrentModule } = useStore();
   const [picked, setPicked] = useState(() => questions.map(() => null));
   const [checked, setChecked] = useState(false);
+  const [solved, setSolved] = useState(() => questions.map(() => false)); // right in an earlier try: stays locked
+  const [orders] = useState(() => questions.map(q => shuffled(q.options.length)));
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const allAnswered = picked.every(p => p !== null);
   const correct = picked.map((p, i) => p === questions[i].answer);
@@ -24,9 +39,11 @@ export default function ModuleQuiz({ questions, onClose }) {
     if (questions.every((q, i) => picked[i] === q.answer)) completeCurrentModule();
   };
   const retry = () => {
+    setSolved(correct);
     setPicked(p => p.map((v, i) => (v === questions[i].answer ? v : null)));
     setChecked(false);
   };
+  const missed = correct.filter(c => !c).length;
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center p-4"
@@ -38,7 +55,7 @@ export default function ModuleQuiz({ questions, onClose }) {
           <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-display)', color: 'var(--color-ink)' }}>Check your understanding</h2>
           <button onClick={onClose} aria-label="Close quiz" className="p-1 rounded-lg" style={{ color: 'var(--color-muted)' }}><X className="w-4 h-4" /></button>
         </div>
-        <p className="text-xs mb-4" style={{ color: 'var(--color-muted)' }}>
+        <p className="text-sm mb-4" style={{ color: 'var(--color-muted)' }}>
           Answer all {questions.length} correctly to complete this module{next ? ` and unlock ${next.title}` : ''}.
         </p>
 
@@ -49,15 +66,17 @@ export default function ModuleQuiz({ questions, onClose }) {
                 {i + 1}. <InlineText text={q.q} />
               </div>
               <div className="space-y-1.5">
-                {q.options.map((opt, j) => {
+                {orders[i].map((j) => {
+                  const opt = q.options[j];
                   const chosen = picked[i] === j;
-                  const showRight = checked && chosen && j === q.answer;
+                  const showRight = (checked || solved[i]) && chosen && j === q.answer;
                   const showWrong = checked && chosen && j !== q.answer;
                   return (
                     <button
                       key={j}
-                      disabled={checked && correct[i]}
+                      disabled={solved[i] || (checked && correct[i])}
                       onClick={() => { if (!checked) setPicked(p => p.map((v, k) => (k === i ? j : v))); }}
+                      aria-pressed={chosen}
                       className="w-full text-left text-sm px-3 py-2 rounded-lg border flex items-center gap-2 transition-all"
                       style={{
                         borderColor: showRight ? 'var(--color-emerald)' : showWrong ? 'var(--color-red)' : chosen ? 'var(--color-accent)' : 'var(--color-rule)',
@@ -77,7 +96,7 @@ export default function ModuleQuiz({ questions, onClose }) {
                 })}
               </div>
               {checked && picked[i] !== null && (
-                <p className="text-xs mt-1.5" style={{ color: correct[i] ? 'var(--color-emerald)' : 'var(--color-muted)' }}>
+                <p className="text-sm mt-1.5" style={{ color: correct[i] ? 'var(--color-emerald)' : 'var(--color-muted)' }}>
                   {correct[i] ? 'Correct. ' : 'Not quite. '}<InlineText text={q.why} />
                 </p>
               )}
@@ -96,7 +115,7 @@ export default function ModuleQuiz({ questions, onClose }) {
           {checked && !passed && (
             <button onClick={retry} className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5"
               style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' }}>
-              <RotateCcw className="w-4 h-4" /> Try the others again
+              <RotateCcw className="w-4 h-4" /> Try {missed === 1 ? 'that one' : `those ${missed}`} again
             </button>
           )}
           {passed && (

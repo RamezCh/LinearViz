@@ -45,92 +45,31 @@ flowchart TB
 
 ## Module Overview
 
-```mermaid
-graph LR
-    subgraph Fundamentals["Fundamental Concepts"]
-        V[Vectors] --> M[Matrices]
-        M --> D[Determinants]
-    end
+The modules build on each other. A module unlocks when the quiz of the previous one is passed.
 
-    subgraph Applications["Practical Applications"]
-        D --> I[Inverse Matrices]
-        I --> T[Transformations]
-        T --> O[Orthogonality]
-        O --> GS[Gram-Schmidt]
-    end
-
-    subgraph Advanced["Advanced Topics"]
-        GS --> E[Eigenvalues]
-        E --> SVD[SVD]
-    end
-
-    subgraph Systems["Systems & Spaces"]
-        M --> S[Systems]
-        V --> VS[Vector Spaces]
-    end
-```
+| # | Module | What the learner does |
+|---|--------|------------------------|
+| 1 | Vectors | Drag arrows, scale and add them, find right angles with the dot product |
+| 2 | Span and Basis | Combine two vectors, paint their span, make it collapse to a line |
+| 3 | Linear Transformations | Move the plane by dragging î and ĵ, rotate, stretch, shear, flip, combine |
+| 4 | Matrix Multiplication | Matrix times vector, two matrices in a row, why order matters |
+| 5 | Determinants | See the determinant as an area factor, including zero and negative |
+| 6 | Systems and Inverses | Lines that cross, elimination, the column picture, undoing a matrix |
+| 7 | Projections | Shadows on a line, the closest point, Gram–Schmidt |
+| 8 | Eigenvectors | Search and sweep for directions that stay on their own line |
+| 9 | SVD | Rotate, stretch, rotate, and compress a picture |
 
 ---
 
 ## Core Features
 
-### Vectors Module
+- **Guided steps**: each step has a short explanation and one task on the canvas. The task ticks itself off when it is done.
+- **Progress is remembered**: finished steps, the current step and unlocked modules are kept in the browser.
+- **Quiz per module**: answers are shuffled, and wrong ones can be tried again.
+- **Symbols and words**: a plain-language list of every symbol, grouped by module.
+- **Phone, tablet and desktop** layouts, in light and dark mode.
 
-The Vectors module provides foundational linear algebra visualization with:
-
-- **Real-time Manipulation**: Drag vector tips on an interactive coordinate grid
-- **Vector Operations**: Addition, dot product, and angle calculations between any two vectors
-- **Sum Animation**: Step-by-step visualization of tip-to-tail vector addition
-- **Guided Learning**: Interactive card deck for beginners covering core concepts
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant Canvas
-    participant MathPanel
-    
-    User->>Canvas: Drag vector tip
-    Canvas->>MathPanel: Update coordinates
-    MathPanel->>MathPanel: Calculate sum, dot product
-    MathPanel-->>Canvas: Display results
-```
-
-### Matrix Operations
-
-- Matrix-vector and matrix-matrix multiplication visualization
-- Step-by-step arithmetic grids showing dot product alignments
-- Visual transpose and property demonstrations
-
-### Linear Transformations
-
-- Apply arbitrary 2x2 matrices to standard shapes
-- Dynamic animations of shear, rotation, scaling, and reflection
-- Real-time coordinate tracking
-
-### Determinants
-
-- Watch unit area scale, flip, or collapse
-- Clear visualization of orientation and singularity conditions
-
-### Vector Spaces
-
-- Explore span, basis, and linear independence concepts
-- Watch span collapse as basis vectors become collinear
-
-### Orthogonality & Gram-Schmidt
-
-- Interactive vector projection
-- Step-by-step orthogonalization animation
-
-### Eigenvalues & Eigenvectors
-
-- Drag test vectors to explore eigenvector behavior
-- Real-time characteristic equation tracing
-
-### SVD Decomposition
-
-- Three-stage visualization of A = U Sigma V^T
-- Interactive representation of rotation, scaling, and second rotation
+Lessons are built from the shared parts in `src/components/Lesson` (step card, coordinate plane, drag handles, number boxes, quiz).
 
 ---
 

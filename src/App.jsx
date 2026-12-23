@@ -97,7 +97,8 @@ export default function App() {
 
   const handleKeyDown = useCallback((e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    
+    if (e.key !== 'Escape' && document.querySelector('[role="dialog"]')) return;
+
     if (e.key === 'd' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       toggleDarkMode();
@@ -114,7 +115,7 @@ export default function App() {
       setNotationOpen(false);
       setBridgeOpen(false);
     }
-    if (e.key >= '1' && e.key <= '9' && !e.metaKey && !e.ctrlKey) {
+    if (e.key >= '1' && e.key <= '9' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const num = parseInt(e.key);
       if (ModuleComponents[num]) {
         setCurrentModule(num);

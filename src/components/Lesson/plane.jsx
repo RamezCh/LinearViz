@@ -1,3 +1,5 @@
+import { fmt } from '../../utils/format';
+
 // Unit grid lines covering the visible area.
 export function PlaneGrid({ plane }) {
   const { size, pan, ppu, toCanvas, extent } = plane;
@@ -67,19 +69,26 @@ export function Arrow({ from, to, color, width = 3, dashed = false, minLength = 
 
 // A vector drawn from `from` (world coords, default origin) to `to`,
 // with a bold name at the tip and optional small coordinates under it.
-export function VectorArrow({ plane, to, from = [0, 0], color, label, showCoords = false, width = 3, dashed = false, labelOffset = [14, 0] }) {
+// The label sits beyond the tip, on a paper-coloured halo so lines never cross it out.
+export function VectorArrow({ plane, to, from = [0, 0], color, label, showCoords = false, width = 3, dashed = false, labelOffset }) {
   const a = plane.toCanvas(from[0], from[1]);
   const b = plane.toCanvas(to[0], to[1]);
-  const fmt = (n) => (Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : n.toFixed(1));
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const dir = [(b.x - a.x) / len, (b.y - a.y) / len];
+  // Near the right edge the label goes on the other side, so it is never cut off.
+  const cut = b.x < plane.size.w && b.x + 24 + (label?.length ?? 0) * 9 > plane.size.w;
+  const [ox, oy] = (cut ? [-16, -22] : null) ?? labelOffset ?? (len < 4 ? [16, -20] : null) ?? [dir[0] * 16, dir[1] * 16 - (showCoords && dir[1] < 0 ? 12 : 0)];
+  const anchor = cut ? 'end' : labelOffset || len < 4 || dir[0] > 0.3 ? 'start' : dir[0] < -0.3 ? 'end' : 'middle';
+  const halo = { stroke: 'var(--color-paper)', strokeWidth: 4, strokeLinejoin: 'round', paintOrder: 'stroke', pointerEvents: 'none' };
   return (
     <g>
       <Arrow from={a} to={b} color={color} width={width} dashed={dashed} />
       {label && (
-        <text x={b.x + labelOffset[0]} y={b.y + labelOffset[1]} fill={color} fontSize="13" fontWeight="700"
+        <text x={b.x + ox} y={b.y + oy} textAnchor={anchor} {...halo} fill={color} fontSize="14" fontWeight="700"
           fontFamily="var(--font-mono)" dominantBaseline="middle">{label}</text>
       )}
       {showCoords && (
-        <text x={b.x + labelOffset[0]} y={b.y + labelOffset[1] + 15} fill="var(--color-muted)" fontSize="9"
+        <text x={b.x + ox} y={b.y + oy + 15} textAnchor={anchor} {...halo} fill="var(--color-neutral)" fontSize="11"
           fontFamily="var(--font-mono)" dominantBaseline="middle">
           ({fmt(to[0] - from[0])}, {fmt(to[1] - from[1])})
         </text>

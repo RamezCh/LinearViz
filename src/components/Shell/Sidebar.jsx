@@ -28,8 +28,10 @@ export function Sidebar({ onShowBridge }) {
       <>
         <motion.button
           onClick={() => setMobileOpen(true)}
-          className="fixed bottom-4 left-4 z-40 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-lg"
+          className="fixed z-[55] flex items-center px-3 py-1.5 rounded-xl text-sm"
           style={{
+            top: '0.8rem',
+            left: '8.25rem',
             backgroundColor: 'var(--color-accent)',
             color: 'var(--color-paper)',
           }}
@@ -47,7 +49,7 @@ export function Sidebar({ onShowBridge }) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setMobileOpen(false)}
-                className="fixed inset-0 z-50"
+                className="fixed inset-0 z-[60]"
                 style={{ backgroundColor: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)' }}
               />
               <motion.div
@@ -55,7 +57,7 @@ export function Sidebar({ onShowBridge }) {
                 animate={{ x: 0 }}
                 exit={{ x: '-100%' }}
                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                className="fixed left-0 top-0 bottom-0 z-50 w-72 overflow-hidden flex flex-col"
+                className="fixed left-0 top-0 bottom-0 z-[60] w-72 overflow-hidden flex flex-col"
                 style={{ backgroundColor: 'var(--color-paper)', boxShadow: 'var(--shadow-xl)' }}
               >
                 <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--color-rule)' }}>
@@ -86,7 +88,7 @@ export function Sidebar({ onShowBridge }) {
                           {mod.id}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-medium truncate" style={{ color: 'var(--color-ink)', fontSize: '0.875rem', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>{mod.title}</p>
+                          <p className="font-medium leading-snug" style={{ color: 'var(--color-ink)', fontSize: '0.875rem', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>{mod.title}</p>
                         </div>
                         {!isModuleUnlocked(mod.id) ? (
                           <Lock className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--color-muted)' }} />
@@ -147,7 +149,7 @@ export function Sidebar({ onShowBridge }) {
               color: currentModule === mod.id ? 'var(--color-paper)' : (isModuleUnlocked(mod.id) ? 'var(--color-ink)' : 'var(--color-muted)'),
               opacity: isModuleUnlocked(mod.id) ? 1 : 0.5,
             }}
-            title={mod.title}
+            title={isModuleUnlocked(mod.id) ? mod.title : `${mod.title} (locked)`}
           >
             {mod.id}
           </button>
@@ -181,6 +183,7 @@ export function Sidebar({ onShowBridge }) {
             onClick={() => handleModuleClick(mod.id)}
             className="w-full text-left p-2.5 rounded-lg transition-all"
             disabled={!isModuleUnlocked(mod.id)}
+            title={isModuleUnlocked(mod.id) ? mod.description : `Locked: pass the quiz of module ${mod.id - 1} first`}
             aria-label={`Module ${mod.id}: ${mod.title}${!isModuleUnlocked(mod.id) ? ' (locked)' : ''}`}
             style={{
               backgroundColor: currentModule === mod.id ? 'rgba(75,160,195,0.10)' : 'transparent',
@@ -193,7 +196,7 @@ export function Sidebar({ onShowBridge }) {
                 {mod.id}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-medium truncate" style={{ color: 'var(--color-ink)', fontSize: '0.875rem', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>{mod.title}</p>
+                <p className="font-medium leading-snug" style={{ color: 'var(--color-ink)', fontSize: '0.875rem', opacity: isModuleUnlocked(mod.id) ? 1 : 0.5 }}>{mod.title}</p>
               </div>
               {!isModuleUnlocked(mod.id) ? (
                 <Lock className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--color-muted)' }} />

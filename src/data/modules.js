@@ -23,7 +23,7 @@ export const modules = [
     description: "See how a matrix moves the whole plane: rotation, stretch, shear and reflection.",
     icon: "transform",
     color: "#8B5CF6",
-    steps: ["Moving the whole plane", "Follow î and ĵ", "The matrix records where they land", "Spinning without stretching", "Stretching and flipping", "Slanting without squashing", "Mirror flips", "How much area changes", "Two steps in one", "Order matters", "Your turn: experiment"],
+    steps: ["Moving the whole plane", "Follow î and ĵ", "The matrix: where î and ĵ land", "Rotation: turning without stretching", "Stretching", "Shear: slanting", "Mirror flips", "How much area changes", "Two moves in a row", "Order matters", "Your turn: experiment"],
   },
   {
     id: 4,
@@ -39,7 +39,7 @@ export const modules = [
     description: "One number that says how much a matrix scales area, and whether it flips the plane.",
     icon: "determinant",
     color: "#10B981",
-    steps: ["Area of the unit square", "The parallelogram", "The formula", "Zero area", "Negative area: a flip", "Explore"],
+    steps: ["Area of the unit square", "The determinant is an area factor", "The formula", "Zero area", "Negative area: a flip", "Explore"],
   },
   {
     id: 6,
@@ -55,7 +55,7 @@ export const modules = [
     description: "Cast a vector's shadow onto a line, find the closest point, and build perpendicular bases with Gram-Schmidt.",
     icon: "projection",
     color: "#14B8A6",
-    steps: ["Perpendicular vectors", "A shadow on a line", "The leftover is perpendicular", "The formula", "The closest point", "Gram-Schmidt", "Unit length", "Explore"],
+    steps: ["Perpendicular vectors", "A shadow on a line", "The leftover is perpendicular", "The formula", "The closest point", "Gram–Schmidt", "Unit length", "Explore"],
   },
   {
     id: 8,

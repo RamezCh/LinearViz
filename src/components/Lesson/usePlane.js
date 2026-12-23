@@ -2,34 +2,41 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 
 /*
  * Shared 2D coordinate plane for lessons: size tracking, zoom, pan and
- * world <-> screen conversion. Attach `ref` to the <svg>.
+ * world <-> screen conversion. Attach `svgRef` to the <svg>.
  *
  *   const [svgRef, plane] = usePlane({ extent: 6, initialZoom: 1.2 });
- *   <svg ref={svgRef} onWheel={plane.onWheel} ...>
+ *   <svg ref={svgRef}>
  *     <PlaneGrid plane={plane} />
  *     <PlaneAxes plane={plane} />
- *     <Arrow from={plane.toCanvas(0, 0)} to={plane.toCanvas(3, 2)} color="red" />
  *   </svg>
  */
 export function usePlane({ extent = 6, initialZoom = 1, minZoom = 0.3, maxZoom = 3 } = {}) {
-  const ref = useRef(null);
+  // The element is state (not a plain ref) so size tracking and wheel zoom
+  // re-attach when a lesson swaps the canvas out and back in.
+  const [node, setNode] = useState(null);
   const [size, setSize] = useState({ w: 600, h: 400 });
   const [zoom, setZoom] = useState(initialZoom);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panning = useRef(false);
   const last = useRef({ x: 0, y: 0 });
 
+  const clamp = useCallback(z => Math.max(minZoom, Math.min(maxZoom, z)), [minZoom, maxZoom]);
+
   useEffect(() => {
-    if (!ref.current) return;
+    if (!node) return;
     const ro = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        if (width > 0 && height > 0) setSize({ w: width, h: height });
-      }
+      const { width, height } = entries[entries.length - 1].contentRect;
+      if (width > 0 && height > 0) setSize({ w: width, h: height });
     });
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
+    ro.observe(node);
+    // React's onWheel is passive, so preventDefault needs a direct listener.
+    const wheel = (e) => {
+      e.preventDefault();
+      setZoom(z => clamp(z * (e.deltaY > 0 ? 0.9 : 1.1)));
+    };
+    node.addEventListener('wheel', wheel, { passive: false });
+    return () => { ro.disconnect(); node.removeEventListener('wheel', wheel); };
+  }, [node, clamp]);
 
   // Pixels per world unit.
   const ppu = useMemo(() => (Math.min(size.w, size.h) / (2 * extent)) * zoom, [size.w, size.h, extent, zoom]);
@@ -39,28 +46,19 @@ export function usePlane({ extent = 6, initialZoom = 1, minZoom = 0.3, maxZoom =
     y: size.h / 2 - wy * ppu + pan.y,
   }), [size.w, size.h, ppu, pan]);
 
-  const fromCanvas = useCallback((cx, cy) => {
-    if (ppu === 0) return { x: 0, y: 0 };
-    return { x: (cx - size.w / 2 - pan.x) / ppu, y: -(cy - size.h / 2 - pan.y) / ppu };
-  }, [size.w, size.h, ppu, pan]);
-
   // Client (mouse) coordinates -> world coordinates.
   const clientToWorld = useCallback((clientX, clientY) => {
-    if (!ref.current) return { x: 0, y: 0 };
-    const rect = ref.current.getBoundingClientRect();
-    return fromCanvas(clientX - rect.left, clientY - rect.top);
-  }, [fromCanvas]);
+    if (!node || ppu === 0) return { x: 0, y: 0 };
+    const rect = node.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - size.w / 2 - pan.x) / ppu,
+      y: -(clientY - rect.top - size.h / 2 - pan.y) / ppu,
+    };
+  }, [node, size.w, size.h, ppu, pan]);
 
-  const clamp = useCallback(z => Math.max(minZoom, Math.min(maxZoom, z)), [minZoom, maxZoom]);
   const zoomIn = useCallback(() => setZoom(z => clamp(z * 1.2)), [clamp]);
   const zoomOut = useCallback(() => setZoom(z => clamp(z / 1.2)), [clamp]);
-  const resetPan = useCallback(() => setPan({ x: 0, y: 0 }), []);
-
-  const onWheel = useCallback((e) => {
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setZoom(z => clamp(z * delta));
-  }, [clamp]);
+  const resetView = useCallback(() => { setPan({ x: 0, y: 0 }); setZoom(initialZoom); }, [initialZoom]);
 
   // Middle-click or Alt+drag pans. Return true when the event was used.
   const startPan = useCallback((e) => {
@@ -81,11 +79,6 @@ export function usePlane({ extent = 6, initialZoom = 1, minZoom = 0.3, maxZoom =
   }, []);
   const endPan = useCallback(() => { panning.current = false; }, []);
 
-  const plane = {
-    size, zoom, setZoom, pan, setPan, ppu, extent,
-    toCanvas, fromCanvas, clientToWorld,
-    zoomIn, zoomOut, resetPan, onWheel, startPan, movePan, endPan,
-  };
-  // The ref is returned on its own so render code can pass `plane` around freely.
-  return [ref, plane];
+  const plane = { size, zoom, pan, ppu, extent, toCanvas, clientToWorld, zoomIn, zoomOut, resetView, startPan, movePan, endPan };
+  return [setNode, plane];
 }

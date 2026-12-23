@@ -262,3 +262,8 @@ html, body {
 }
 .lesson-next-ready { animation: lesson-next-pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .lesson-next-ready { animation: none; } }
+
+/* Lesson inputs: clear focus ring, thumb colour follows accent-color */
+.lesson-number:focus { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+input[type="range"] { outline: none; }
+input[type="range"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 999px; }

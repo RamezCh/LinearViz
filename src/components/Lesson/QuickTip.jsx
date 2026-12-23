@@ -1,55 +1,34 @@
-import { Lightbulb } from 'lucide-react';
+import { Lightbulb, X } from 'lucide-react';
+
+const TIP_INK = 'color-mix(in oklch, var(--color-amber) 60%, var(--color-ink))';
 
 /*
- * Amber tip under the step bar, with optional "Try:" buttons.
- * tip: { title, tip, action, presets: [{ key, label }] }
+ * One-line amber tip under the step bar, with optional "Try:" buttons.
+ * tip: { text, presets?: [{ key, label }] }
  */
 export default function QuickTip({ tip, visible, onHide, onShow, onTry, activeKey }) {
   if (!tip) return null;
   if (!visible) {
     return (
-      <button onClick={onShow} className="mt-2 flex items-center gap-1 text-xs" style={{ color: '#F59E0B' }}>
-        <Lightbulb className="w-3 h-3" /> Show Tip
+      <button onClick={onShow} className="mt-2 flex items-center gap-1 text-xs font-semibold" style={{ color: TIP_INK }}>
+        <Lightbulb className="w-3.5 h-3.5" /> Show tip
       </button>
     );
   }
   return (
-    <div className="mt-2 p-3 rounded-xl" style={{ backgroundColor: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}>
-      <div className="flex items-start gap-2">
-        <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: '#F59E0B' }} />
-        <div className="flex-1">
-          <div className="font-semibold text-xs mb-1" style={{ color: '#F59E0B' }}>{tip.title}</div>
-          <div className="text-xs mb-2" style={{ color: 'var(--color-muted)' }}>{tip.tip}</div>
-          <div className="text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>{tip.action}</div>
-        </div>
-        <button
-          onClick={onHide}
-          className="p-1 rounded-lg"
-          aria-label="Hide tip"
-          style={{ color: 'var(--color-muted)' }}
-          onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--color-paper-3)'; }}
-          onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-        >
-          ✕
+    <div className="mt-2 px-3 py-2 rounded-xl flex flex-wrap items-center gap-x-3 gap-y-1.5"
+      style={{ backgroundColor: 'color-mix(in oklch, var(--color-amber) 14%, transparent)' }}>
+      <Lightbulb className="w-4 h-4 flex-shrink-0" style={{ color: TIP_INK }} />
+      <span className="text-sm flex-1 min-w-[12rem]" style={{ color: 'var(--color-ink-2)' }}>{tip.text}</span>
+      {tip.presets?.map(p => (
+        <button key={p.key} onClick={() => onTry?.(p.key)} className="px-2 py-1 text-xs font-semibold rounded-lg"
+          style={activeKey === p.key
+            ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' }
+            : { backgroundColor: 'var(--color-paper)', color: 'var(--color-ink)' }}>
+          {p.label}
         </button>
-      </div>
-      {tip.presets?.length > 0 && (
-        <div className="flex items-center gap-1 mt-2">
-          <span className="text-xs" style={{ color: 'var(--color-muted)' }}>Try:</span>
-          {tip.presets.map(p => (
-            <button
-              key={p.key}
-              onClick={() => onTry?.(p.key)}
-              className="px-2 py-1 text-xs font-semibold rounded-lg transition-all"
-              style={activeKey === p.key
-                ? { backgroundColor: 'var(--color-accent)', color: 'var(--color-paper)' }
-                : { backgroundColor: 'var(--color-paper-2)', color: 'var(--color-ink)' }}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      )}
+      ))}
+      <button onClick={onHide} aria-label="Hide tip" className="p-1 rounded-lg" style={{ color: 'var(--color-muted)' }}><X className="w-3.5 h-3.5" /></button>
     </div>
   );
 }

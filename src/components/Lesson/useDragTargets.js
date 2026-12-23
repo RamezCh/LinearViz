@@ -57,7 +57,6 @@ export function useDragTargets({ plane, targets, onDrag, snap = 0.5, hitPx = 24 
     handlers: {
       onMouseDown, onMouseMove, onMouseUp: end, onMouseLeave: end,
       onTouchStart, onTouchMove, onTouchEnd: end,
-      onWheel: plane.onWheel,
     },
   };
 }

@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Play } from 'lucide-react';
 import {
-  LessonFrame, LessonTopBar, StepCard, HintBar, PanelCard, ModuleQuiz,
+  LessonFrame, LessonTopBar, StepCard, HintBar, PanelCard, NumberField, ModuleQuiz,
   usePlane, PlaneGrid, PlaneAxes, VectorArrow, DragHandle, TransformedGrid, LineThrough,
-  useDragTargets, useGuidedSteps, useAnimationClock, stage,
+  useDragTargets, useGuidedSteps, useLessonStep, useAnimationClock, stage,
 } from '../../components/Lesson';
 import { Matrix } from '../../components/UI/Math';
-import { fmt, lerp2, I2, nearVec } from '../../utils/format';
+import { fmt, tween2, I2, nearVec } from '../../utils/format';
 
 const RED = 'var(--color-red)';
 const GREEN = 'var(--color-emerald)';
@@ -46,11 +46,7 @@ function EqLine({ plane, e, color }) {
 
 function EqEditor({ e, onChange, color, name }) {
   const field = (key) => (
-    <input type="number" step={0.5} value={Number(e[key].toFixed(2))}
-      onChange={ev => { const v = parseFloat(ev.target.value); if (!Number.isNaN(v)) onChange({ ...e, [key]: v }); }}
-      aria-label={`${name} ${key}`}
-      className="w-12 flex-none px-1 py-1 text-sm text-center rounded-md font-mono outline-none"
-      style={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-rule)', color }} />
+    <NumberField value={e[key]} onChange={(v) => onChange({ ...e, [key]: v })} min={-9} max={9} width="3rem" color={color} ariaLabel={`${name} ${key}`} />
   );
   return (
     <div className="flex flex-nowrap items-center gap-1 text-sm font-mono whitespace-nowrap" style={{ color: 'var(--color-ink)' }}>
@@ -89,7 +85,6 @@ export default function SystemsLesson() {
   const [playRun, setPlayRun] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [played, setPlayed] = useState(false);
-  const [currentStep, setCurrentStep] = useState(0);
   const [learnMode, setLearnMode] = useState(true);
   const [quizOpen, setQuizOpen] = useState(false);
   const [svgRef, plane] = usePlane({ extent: 5, initialZoom: 1 });
@@ -125,7 +120,7 @@ export default function SystemsLesson() {
     },
     {
       title: 'Elimination',
-      concept: `Subtracting a multiple of one equation from the other keeps the solution, but can remove a variable. Equation 2 minus ${fmt(m, 2)} × equation 1 has no $x$, so its line turns flat and you can read off $y$.`,
+      concept: `Subtracting a multiple of one equation from the other keeps the solution, but can remove a variable. Equation 2 minus ${fmt(m, 2)} × equation 1 has no $x$, so its line turns flat and you can read off $y$. Put that $y$ into equation 1 to get $x$.`,
       action: 'Press "Eliminate x"',
       check: (s) => s.eliminated,
       mode: 'lines', elim: true,
@@ -139,7 +134,7 @@ export default function SystemsLesson() {
     },
     {
       title: 'The column picture',
-      concept: 'Write the system as $A\\mathbf{x} = \\mathbf{b}$. Solving means finding how much of column 1 and column 2 add up to $\\mathbf{b}$: the same recipe question as in the Span module.',
+      concept: 'The same two equations can be written as one: $A\\mathbf{x} = \\mathbf{b}$, where bold $\\mathbf{x}$ holds both unknowns $(x, y)$. The numbers in front of $x$ form column 1, those in front of $y$ form column 2. Solving means finding how many of each add up to $\\mathbf{b}$, the recipe question from module 2.',
       action: 'Drag b (amber) and watch the recipe (x, y) change',
       check: (s) => !nearVec(s.bVec, [EQ1.c, EQ2.c]),
       mode: 'columns',
@@ -159,6 +154,7 @@ export default function SystemsLesson() {
   ];
 
   const bVec = [e1.c, e2.c];
+  const [currentStep, setCurrentStep] = useLessonStep(stepDefs.length);
   const steps = useGuidedSteps(stepDefs, currentStep, { e1, e2, P, eliminated, det, sameLine, bVec, played });
   const def = learnMode ? stepDefs[currentStep] : stepDefs[stepDefs.length - 1];
 
@@ -167,7 +163,9 @@ export default function SystemsLesson() {
     if (!learnMode) return;
     setEliminated(false);
     setPlaying(false);
-    if (currentStep !== 3 && currentStep !== 6) { setE1(EQ1); setE2(EQ2); }
+    setPlayed(false);
+    if (currentStep <= 1) setP([3, -1]);
+    if (currentStep !== 6) { setE1(EQ1); setE2(EQ2); }
   }, [currentStep, learnMode]);
 
   useEffect(() => {
@@ -189,7 +187,7 @@ export default function SystemsLesson() {
     },
   });
 
-  const resetAll = () => { setE1(EQ1); setE2(EQ2); setP([3, -1]); setEliminated(false); plane.setZoom(1); plane.resetPan(); };
+  const resetAll = () => { setE1(EQ1); setE2(EQ2); setP([3, -1]); setEliminated(false); plane.resetView(); };
   const onLine1 = satisfies(e1, P);
   const onLine2 = satisfies(e2, P);
   const pColor = def.one ? (onLine1 ? GREEN : 'var(--color-neutral)') : (onLine1 && onLine2 ? GREEN : onLine1 || onLine2 ? AMBER : 'var(--color-neutral)');
@@ -197,18 +195,25 @@ export default function SystemsLesson() {
   // Inverse animation: I -> A -> I.
   const s1 = stage(playT, 0.05, 0.45);
   const s2 = stage(playT, 0.55, 0.95);
-  const gridM = playing && Ainv ? (s2 > 0 ? lerp2(A, I2, s2) : lerp2(I2, A, s1)) : I2;
+  const gridM = playing && Ainv ? (s2 > 0 ? tween2(A, I2, s2) : tween2(I2, A, s1)) : I2;
 
-  const status = sol ? `One solution: (${fmt(sol[0], 2)}, ${fmt(sol[1], 2)})` : sameLine ? 'Same line: infinitely many solutions' : 'Parallel: no solution';
+  // While the learner is still looking for the crossing point, do not give it away.
+  const found = onLine1 && onLine2;
+  const showSolution = currentStep !== 1 || !learnMode || found;
+  const noLine = [e1, e2].some(e => e.a === 0 && e.b === 0);
+  // Reading off the solution once x is gone from equation 2.
+  const readOff = def.elim && eliminated && elimT >= 1 && sol && Math.abs(m) > 1e-9;
+
+  const status = noLine ? 'An equation without x and y is not a line' : !showSolution ? 'Solution: where do they cross?' : sol ? `One solution: (${fmt(sol[0], 2)}, ${fmt(sol[1], 2)})` : sameLine ? 'Same line: infinitely many solutions' : 'Parallel: no solution';
 
   return (
     <LessonFrame
       toolbar={<LessonTopBar plane={plane} learnMode={learnMode} onToggleLearn={() => setLearnMode(v => !v)} onReset={resetAll} />}
       step={learnMode && <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} onFinish={() => setQuizOpen(true)} />}
       overlay={quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
-      hints={<HintBar hints={def.mode === 'columns' ? ['Drag b (amber)', 'Scroll to zoom'] : def.mode === 'inverse' ? ['Press Play', 'Scroll to zoom'] : ['Drag the point', 'Type coefficients in the panel', 'Scroll to zoom']} />}
+      hints={<HintBar hints={def.mode === 'columns' ? ['Drag b (amber)', 'Scroll to zoom'] : def.mode === 'inverse' ? ['Press Play', 'Scroll to zoom'] : ['Drag the point', ...(def.edit ? ['Type numbers in the panel'] : []), 'Scroll to zoom']} />}
       panel={<>
-        <PanelCard title="Equations">
+        {def.mode !== 'inverse' && <PanelCard title="Equations">
           <div className="space-y-1.5 text-sm font-mono">
             <div style={{ color: RED }}>① {eqText(e1)}</div>
             {!def.one && <div style={{ color: BLUE }}>② {eqText(e2Shown)}</div>}
@@ -235,13 +240,19 @@ export default function SystemsLesson() {
               Eliminate x: ② − {fmt(m, 2)} × ①
             </button>
           )}
-          {!def.one && <p className="text-xs mt-2 font-semibold" style={{ color: sol ? GREEN : RED }}>{status}</p>}
-        </PanelCard>
+          {!def.one && <p className="text-sm mt-2 font-semibold" style={{ color: !showSolution ? 'var(--color-neutral)' : sol ? GREEN : RED }}>{status}</p>}
+          {readOff && (
+            <div className="text-sm font-mono mt-2 pt-2 border-t space-y-0.5" style={{ color: 'var(--color-ink)', borderColor: 'var(--color-rule)' }}>
+              <div><span style={{ color: BLUE }}>②</span> gives y = {fmt(sol[1], 2)}</div>
+              <div><span style={{ color: RED }}>①</span> then gives x = {fmt(sol[0], 2)}</div>
+            </div>
+          )}
+        </PanelCard>}
 
         {def.mode === 'lines' && (
           <PanelCard title="The point">
             <div className="text-sm font-mono" style={{ color: pColor }}>({fmt(P[0])}, {fmt(P[1])})</div>
-            <div className="text-xs mt-1 space-y-0.5" style={{ color: 'var(--color-muted)' }}>
+            <div className="text-xs mt-1 space-y-0.5" style={{ color: 'var(--color-neutral)' }}>
               <div>① {onLine1 ? '✓ true' : '✗ not true'}</div>
               {!def.one && <div>② {onLine2 ? '✓ true' : '✗ not true'}</div>}
             </div>
@@ -251,14 +262,14 @@ export default function SystemsLesson() {
         {(def.mode === 'columns' || def.mode === 'inverse') && (
           <PanelCard title="Matrix form">
             <div className="flex justify-center"><Matrix matrix={A} name="A" /></div>
-            <div className="text-xs font-mono text-center mt-2" style={{ color: 'var(--color-ink)' }}>
+            <div className="text-sm font-mono text-center mt-2" style={{ color: 'var(--color-ink)' }}>
               <b style={{ color: AMBER }}>b</b> = ({fmt(bVec[0], 2)}, {fmt(bVec[1], 2)})
             </div>
             {sol ? (
-              <div className="text-xs font-mono text-center mt-1" style={{ color: 'var(--color-ink)' }}>
-                {fmt(sol[0], 2)}·<span style={{ color: RED }}>col 1</span> {sol[1] < 0 ? '−' : '+'} {fmt(Math.abs(sol[1]), 2)}·<span style={{ color: GREEN }}>col 2</span> = <b style={{ color: AMBER }}>b</b>
+              <div className="text-sm font-mono text-center mt-1" style={{ color: 'var(--color-ink)' }}>
+                {fmt(sol[0], 2)}·<span style={{ color: RED }}>column 1</span> {sol[1] < 0 ? '−' : '+'} {fmt(Math.abs(sol[1]), 2)}·<span style={{ color: GREEN }}>column 2</span> = <b style={{ color: AMBER }}>b</b>
               </div>
-            ) : <p className="text-xs mt-1" style={{ color: RED }}>The columns are on one line: some b cannot be reached.</p>}
+            ) : <p className="text-sm mt-1" style={{ color: RED }}>The columns are on one line: some b cannot be reached.</p>}
           </PanelCard>
         )}
 
@@ -267,14 +278,14 @@ export default function SystemsLesson() {
             {Ainv ? (
               <>
                 <div className="flex justify-center"><Matrix matrix={Ainv} name="A^{-1}" /></div>
-                <p className="text-xs mt-2" style={{ color: 'var(--color-muted)' }}>
+                <p className="text-sm mt-2" style={{ color: 'var(--color-neutral)' }}>
                   For 2×2: swap a and d, flip the signs of b and c, divide by det = {fmt(det, 2)}.
                 </p>
-                <div className="text-xs font-mono text-center mt-2 font-semibold" style={{ color: PURPLE }}>
+                <div className="text-sm font-mono text-center mt-2 font-semibold" style={{ color: PURPLE }}>
                   x = A⁻¹b = ({fmt(sol[0], 2)}, {fmt(sol[1], 2)})
                 </div>
               </>
-            ) : <p className="text-xs" style={{ color: RED }}>det = 0, so A has no inverse.</p>}
+            ) : <p className="text-sm" style={{ color: RED }}>det = 0, so A has no inverse.</p>}
             <button onClick={() => { setPlayed(true); setPlaying(true); setPlayRun(r => r + 1); }} disabled={!Ainv}
               className="w-full mt-3 px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5"
               style={{ backgroundColor: PURPLE, color: 'var(--color-paper)', opacity: Ainv ? 1 : 0.5 }}>
@@ -293,7 +304,7 @@ export default function SystemsLesson() {
           <g>
             <EqLine plane={plane} e={e1} color={RED} />
             {!def.one && <EqLine plane={plane} e={e2Shown} color={BLUE} />}
-            {!def.one && sol && (() => {
+            {!def.one && sol && showSolution && (() => {
               const s = plane.toCanvas(sol[0], sol[1]);
               return <circle cx={s.x} cy={s.y} r={5} fill="none" stroke="var(--color-neutral)" strokeWidth={1.5} strokeDasharray="3 2" />;
             })()}

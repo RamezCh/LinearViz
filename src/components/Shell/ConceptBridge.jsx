@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, CheckCircle2, SkipForward, Link2 } from 'lucide-react';
+import { ChevronRight, Lock, Link2 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { modules } from '../../data/modules';
 
@@ -33,7 +33,7 @@ const bridgeData = {
 };
 
 export default function ConceptBridgePanel({ isOpen, onClose, currentModule }) {
-  const { setCurrentModule } = useStore();
+  const { setCurrentModule, unlockedModules } = useStore();
 
   const currentModuleData = modules.find((m) => m.id === currentModule);
 
@@ -45,7 +45,7 @@ export default function ConceptBridgePanel({ isOpen, onClose, currentModule }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4"
         style={{ backgroundColor: 'rgba(0, 0, 0, 0.45)', backdropFilter: 'blur(8px)' }}
         onClick={onClose}
       >
@@ -54,7 +54,8 @@ export default function ConceptBridgePanel({ isOpen, onClose, currentModule }) {
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.95, y: 20 }}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-4xl w-full rounded-2xl overflow-hidden"
+          role="dialog" aria-modal="true" aria-label="Concept map"
+          className="max-w-4xl w-full max-h-full rounded-2xl overflow-y-auto"
           style={{ boxShadow: 'var(--shadow-xl)', backgroundColor: 'var(--color-paper)' }}
           onClick={(e) => e.stopPropagation()}
         >
@@ -74,29 +75,28 @@ export default function ConceptBridgePanel({ isOpen, onClose, currentModule }) {
 
               <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
                 {modules.slice(0, 9).map((mod) => {
-                  const bridge = bridgeData[`${mod.id}-${mod.id + 1}`];
+                  const open = Boolean(unlockedModules[mod.id]);
                   return (
                     <motion.div
                       key={mod.id}
                       variants={itemVariants}
-                      className="rounded-xl p-3 text-center cursor-pointer transition-all relative"
+                      className={`rounded-xl p-3 text-center transition-all relative ${open ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+                      title={open ? mod.description : `Locked: pass the quiz of module ${mod.id - 1} first`}
                       style={{
                         backgroundColor: mod.id === currentModule ? 'rgba(75,160,195,0.15)' : 'var(--color-paper-2)',
                         border: mod.id === currentModule ? '2px solid var(--color-accent)' : '1px solid var(--color-rule)',
                       }}
-                      onClick={() => { setCurrentModule(mod.id); onClose(); }}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
+                      onClick={() => { if (open) { setCurrentModule(mod.id); onClose(); } }}
+                      whileHover={open ? { scale: 1.05 } : undefined}
                     >
                       <div className="w-10 h-10 rounded-xl mx-auto mb-2 flex items-center justify-center font-bold text-lg" style={{ backgroundColor: mod.color, color: 'var(--color-paper)', fontFamily: 'var(--font-mono)' }}>
                         {mod.id}
                       </div>
+                      {!open && <Lock className="w-3.5 h-3.5 absolute top-2 right-2" style={{ color: 'var(--color-muted)' }} />}
                       <p className="font-medium text-xs" style={{ color: 'var(--color-ink)' }}>{mod.title}</p>
-                      {bridge && mod.id < 9 && (
-                        <p className="text-xs mt-1 line-clamp-2" style={{ color: 'var(--color-muted)', fontSize: '0.65rem' }}>
-                          {bridge.concept.split(' ').slice(0, 4).join(' ')}...
+                      <p className="text-xs mt-1" style={{ color: 'var(--color-muted)' }}>
+                          {mod.description}
                         </p>
-                      )}
                     </motion.div>
                   );
                 })}
@@ -115,7 +115,7 @@ export default function ConceptBridgePanel({ isOpen, onClose, currentModule }) {
                     <div className="flex items-center gap-3 p-3 rounded-lg" style={{ backgroundColor: 'rgba(75,160,195,0.08)' }}>
                       <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--color-accent)' }} />
                       <p className="text-sm" style={{ color: 'var(--color-accent)' }}>
-                        Next: {bridgeData[`${currentModule}-${currentModule + 1}`]?.concept}
+                        Leads to {modules[currentModule].title}: {bridgeData[`${currentModule}-${currentModule + 1}`].connection.replace(/^./, c => c.toLowerCase())}.
                       </p>
                     </div>
                   )}

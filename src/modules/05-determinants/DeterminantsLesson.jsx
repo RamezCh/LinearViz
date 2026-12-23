@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   LessonFrame, LessonTopBar, StepCard, HintBar, PanelCard, MatrixInput, ModuleQuiz,
   usePlane, PlaneGrid, PlaneAxes, VectorArrow, DragHandle, TransformedGrid, WorldPolygon,
-  useDragTargets, useGuidedSteps,
+  useDragTargets, useGuidedSteps, useLessonStep,
 } from '../../components/Lesson';
-import { fmt, nearVec } from '../../utils/format';
+import { fmt, par, nearVec } from '../../utils/format';
 
 const RED = 'var(--color-red)';
 const GREEN = 'var(--color-emerald)';
@@ -33,7 +33,6 @@ const QUIZ = [
 export default function DeterminantsLesson() {
   const [u, setU] = useState([1, 0]); // column 1: where î lands
   const [v, setV] = useState([0, 1]); // column 2: where ĵ lands
-  const [currentStep, setCurrentStep] = useState(0);
   const [learnMode, setLearnMode] = useState(true);
   const [quizOpen, setQuizOpen] = useState(false);
   const [svgRef, plane] = usePlane({ extent: 5, initialZoom: 1 });
@@ -53,14 +52,14 @@ export default function DeterminantsLesson() {
       check: (s) => nearVec(s.u, [2, 0]) && nearVec(s.v, [0, 1]),
     },
     {
-      title: 'The parallelogram',
-      concept: `The determinant is the area of that parallelogram: it says how much the matrix scales every area. The faint grid shows that each unit square is scaled by the same amount. Right now the area is ${fmt(area, 2)}.`,
+      title: 'The determinant is an area factor',
+      concept: `The area of that parallelogram is called the determinant. It tells you how much the matrix scales every area: each little square of the grid grows or shrinks by the same factor. Right now the area is ${fmt(area, 2)}.`,
       action: 'Make the area exactly 6',
       check: (s) => Math.abs(Math.abs(s.det) - 6) < 1e-9,
     },
     {
       title: 'The formula',
-      concept: `For $\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$ the determinant is $ad - bc$. Here: $${fmt(a)} \\cdot ${fmt(d)} - ${fmt(b)} \\cdot ${fmt(c)} = ${fmt(det, 2)}$.`,
+      concept: `For $\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$ the determinant is $ad - bc$. Here: $${par(a)} \\cdot ${par(d)} - ${par(b)} \\cdot ${par(c)} = ${fmt(det, 2)}$.`,
       action: 'Make the determinant exactly 3 (type numbers or drag)',
       check: (s) => Math.abs(s.det - 3) < 1e-9,
     },
@@ -84,6 +83,7 @@ export default function DeterminantsLesson() {
     },
   ];
 
+  const [currentStep, setCurrentStep] = useLessonStep(stepDefs.length);
   const steps = useGuidedSteps(stepDefs, currentStep, { u, v, det });
   const def = learnMode ? stepDefs[currentStep] : stepDefs[stepDefs.length - 1];
 
@@ -92,6 +92,14 @@ export default function DeterminantsLesson() {
     targets: [{ id: 'u', at: u }, { id: 'v', at: v }],
     onDrag: (id, x, y) => (id === 'u' ? setU([x, y]) : setV([x, y])),
   });
+
+  // Steps that would already be solved on arrival start from a fresh shape.
+  useEffect(() => {
+    if (!learnMode) return;
+    if (currentStep === 0) { setU([1, 0]); setV([0, 1]); }
+    if (currentStep === 1 || currentStep === 2) { setU([2, 0]); setV([0, 1]); }
+    if (currentStep === 3 || currentStep === 4) { setU([2, 0]); setV([1, 2]); }
+  }, [currentStep, learnMode]);
 
   const fill = Math.abs(det) < 1e-9 ? 'var(--color-neutral)' : det > 0 ? GREEN : RED;
   const centre = plane.toCanvas((a + b) / 2, (c + d) / 2);
@@ -120,9 +128,9 @@ export default function DeterminantsLesson() {
     );
   })();
 
-  const resetAll = () => { setU([1, 0]); setV([0, 1]); plane.setZoom(1); plane.resetPan(); };
+  const resetAll = () => { setU([1, 0]); setV([0, 1]); plane.resetView(); };
   const meaning = Math.abs(det) < 1e-9 ? 'Flat: the plane is squashed onto a line'
-    : det > 0 ? `Areas grow ×${fmt(area, 2)}` : `Areas grow ×${fmt(area, 2)}, and the plane is flipped`;
+    : `${Math.abs(area - 1) < 1e-9 ? 'Areas stay the same' : `Every area is multiplied by ${fmt(area, 2)}`}${det < 0 ? ', and the plane is flipped' : ''}`;
 
   return (
     <LessonFrame
@@ -131,27 +139,27 @@ export default function DeterminantsLesson() {
       overlay={quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
       hints={<HintBar hints={['Drag the red and green tips', 'Or type numbers in the panel', 'Scroll to zoom']} />}
       panel={<>
-        <PanelCard title="Determinant">
+        {(!learnMode || currentStep >= 1) && <PanelCard title="Determinant">
           <div className="text-center py-2 rounded-xl font-mono font-bold text-2xl"
             style={{ backgroundColor: `color-mix(in oklch, ${fill} 12%, transparent)`, color: fill }}>
             {fmt(det, 2)}
           </div>
-          <p className="text-xs text-center mt-2" style={{ color: 'var(--color-muted)' }}>{meaning}</p>
-        </PanelCard>
+          <p className="text-sm text-center mt-2" style={{ color: 'var(--color-neutral)' }}>{meaning}</p>
+        </PanelCard>}
         <PanelCard title="Matrix (columns = arrows)">
           <MatrixInput matrix={M} onChange={(m) => { setU([m[0][0], m[1][0]]); setV([m[0][1], m[1][1]]); }} label="Matrix" />
         </PanelCard>
-        <PanelCard title="ad − bc">
+        {(!learnMode || currentStep >= 2) && <PanelCard title="ad − bc">
           <div className="text-sm font-mono text-center" style={{ color: 'var(--color-ink)' }}>
-            <span style={{ color: RED }}>{fmt(a)}</span>·<span style={{ color: GREEN }}>{fmt(d)}</span>
+            <span style={{ color: RED }}>{par(a)}</span>·<span style={{ color: GREEN }}>{par(d)}</span>
             {' − '}
-            <span style={{ color: GREEN }}>{fmt(b)}</span>·<span style={{ color: RED }}>{fmt(c)}</span>
+            <span style={{ color: GREEN }}>{par(b)}</span>·<span style={{ color: RED }}>{par(c)}</span>
             {' = '}<b style={{ color: fill }}>{fmt(det, 2)}</b>
           </div>
-          <p className="text-xs mt-2" style={{ color: 'var(--color-muted)' }}>
+          <p className="text-sm mt-2" style={{ color: 'var(--color-neutral)' }}>
             a and c come from the red column, b and d from the green column.
           </p>
-        </PanelCard>
+        </PanelCard>}
       </>}
     >
       <svg ref={svgRef} className="w-full h-full select-none" style={{ backgroundColor: 'var(--color-paper)', display: 'block', touchAction: 'none', cursor: drag.dragging ? 'grabbing' : 'default' }} {...drag.handlers}>

@@ -2,9 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import {
   LessonFrame, LessonTopBar, StepCard, HintBar, PanelCard, Slider, ModuleQuiz,
   usePlane, PlaneGrid, PlaneAxes, VectorArrow, DragHandle, LineThrough,
-  useDragTargets, useGuidedSteps, useAnimationClock,
+  useDragTargets, useGuidedSteps, useLessonStep, useAnimationClock,
 } from '../../components/Lesson';
-import { fmt, cross2, nearVec } from '../../utils/format';
+import { fmt, par, cross2, nearVec } from '../../utils/format';
 
 const RED = 'var(--color-red)';
 const GREEN = 'var(--color-emerald)';
@@ -60,7 +60,6 @@ export default function SpanModule() {
   const [c2, setC2] = useState(START.c2);
   const [painted, setPainted] = useState(false);
   const [paintRun, setPaintRun] = useState(0);
-  const [currentStep, setCurrentStep] = useState(0);
   const [learnMode, setLearnMode] = useState(true);
   const [quizOpen, setQuizOpen] = useState(false);
 
@@ -75,7 +74,7 @@ export default function SpanModule() {
   const stepDefs = [
     {
       title: 'Scaling one vector',
-      concept: `Multiply $v$ by a number $c_1$ and you get another arrow on the same line through the origin: $${fmt(c1)}\\,v = (${fmt(c1 * v[0])}, ${fmt(c1 * v[1])})$. Using $v$ alone, the dashed line is everything you can reach.`,
+      concept: `Multiply $v$ by a number (call it $c_1$) and you get another arrow on the same line through the origin: $${fmt(c1)}\\,v = (${fmt(c1 * v[0])}, ${fmt(c1 * v[1])})$. Using $v$ alone, the dashed line is everything you can reach.`,
       action: 'Use the c₁ slider to make c₁v point the opposite way',
       check: (s) => s.c1 < 0,
       layers: ['c1', 'line-v'],
@@ -83,7 +82,7 @@ export default function SpanModule() {
     {
       title: 'Combining two vectors',
       concept: `Now scale both and add them tip to tail: $c_1 v + c_2 w$. This is a linear combination of $v$ and $w$. Right now it lands at $(${fmt(result[0])}, ${fmt(result[1])})$.`,
-      action: 'Use both sliders to land the purple arrow on the amber dot',
+      action: 'Use both sliders to land the purple arrow inside the amber ring',
       check: (s) => nearVec(s.result, TARGET),
       layers: ['w', 'c1', 'c2', 'combo', 'target'],
     },
@@ -121,7 +120,7 @@ export default function SpanModule() {
       title: 'A third vector',
       concept: 'Add a third vector $u$. Because $v$ and $w$ already reach everything, $u$ is just another combination of them: it adds no new direction.',
       action: 'Drag u somewhere new and read its recipe',
-      check: (s) => !nearVec(s.u, START.u),
+      check: (s, e) => !nearVec(s.u, e.u),
       layers: ['w', 'u'],
     },
     {
@@ -131,6 +130,7 @@ export default function SpanModule() {
     },
   ];
 
+  const [currentStep, setCurrentStep] = useLessonStep(stepDefs.length);
   const steps = useGuidedSteps(stepDefs, currentStep, { c1, result, painted, dependent, v, w, u });
   const layers = new Set(learnMode ? stepDefs[currentStep].layers : stepDefs[stepDefs.length - 1].layers);
   const has = (l) => layers.has(l);
@@ -138,9 +138,14 @@ export default function SpanModule() {
   // Entering a step: set up what it needs.
   useEffect(() => {
     if (!learnMode) return;
-    if (currentStep === 1) { setV(START.v); setW(START.w); setC1(1); setC2(1); }
-    if (currentStep === 2) setPainted(false);
-    if (currentStep === 3 || currentStep === 4) setPainted(true);
+    if (currentStep <= 2) { setV(START.v); setW(START.w); setC1(1); setC2(1); }
+    setPainted(currentStep === 3 || currentStep === 4);
+    if (currentStep === 3 || currentStep === 5) { setV(START.v); setW(START.w); }
+    if (currentStep === 4) { setV(START.v); setW([-2, -1]); }           // starts dependent
+    if (currentStep === 6 && dependent) { setV(START.v); setW(START.w); }
+    if (currentStep === 6) setU(START.u);
+    // Only when the step changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStep, learnMode]);
 
   const targets = [
@@ -168,7 +173,7 @@ export default function SpanModule() {
 
   const resetAll = () => {
     setV(START.v); setW(START.w); setU(START.u); setC1(1); setC2(1); setPainted(false);
-    plane.setZoom(1.1); plane.resetPan();
+    plane.resetView();
   };
 
   const paintFrac = painted ? paintT : 0;
@@ -181,7 +186,7 @@ export default function SpanModule() {
         <StepCard steps={steps} current={currentStep} onChange={setCurrentStep} onFinish={() => setQuizOpen(true)} />
       )}
       overlay={quizOpen && <ModuleQuiz questions={QUIZ} onClose={() => setQuizOpen(false)} />}
-      hints={<HintBar hints={['Drag the arrow tips', 'Scroll to zoom', 'Alt+drag to pan']} />}
+      hints={<HintBar hints={['Drag the arrow tips', 'Scroll to zoom', 'Alt+drag to move the view']} />}
       panel={<>
         {(has('c1') || has('c2')) && (
           <PanelCard title="Scale the vectors">
@@ -191,9 +196,9 @@ export default function SpanModule() {
             </div>
             {has('combo') && (
               <div className="mt-3 text-xs font-mono text-center p-2 rounded-lg" style={{ backgroundColor: 'var(--color-paper)', color: 'var(--color-ink)' }}>
-                <span style={{ color: RED }}>{fmt(c1)}·({fmt(v[0])}, {fmt(v[1])})</span>
+                <span style={{ color: RED }}>{par(c1)}·({fmt(v[0])}, {fmt(v[1])})</span>
                 {' + '}
-                <span style={{ color: GREEN }}>{fmt(c2)}·({fmt(w[0])}, {fmt(w[1])})</span>
+                <span style={{ color: GREEN }}>{par(c2)}·({fmt(w[0])}, {fmt(w[1])})</span>
                 <div className="mt-1 font-semibold" style={{ color: PURPLE }}>= ({fmt(result[0])}, {fmt(result[1])})</div>
               </div>
             )}
@@ -209,8 +214,8 @@ export default function SpanModule() {
             >
               {painted ? 'Paint again' : 'Paint the span'}
             </button>
-            <p className="text-xs mt-2" style={{ color: 'var(--color-muted)' }}>
-              Each dot is one combination c₁v + c₂w.
+            <p className="text-sm mt-2" style={{ color: 'var(--color-neutral)' }}>
+              Each dot is one combination c₁v + c₂w. Only some are drawn; the span has no gaps.
             </p>
           </PanelCard>
         )}
@@ -222,7 +227,7 @@ export default function SpanModule() {
                 backgroundColor: dependent ? 'color-mix(in oklch, var(--color-red) 12%, transparent)' : 'color-mix(in oklch, var(--color-emerald) 12%, transparent)',
                 color: dependent ? RED : GREEN,
               }}>
-              {dependent ? 'Dependent: they span a line' : 'Independent: they span the plane'}
+              {!dependent ? 'Independent: they span the plane' : v[0] || v[1] || w[0] || w[1] ? 'Dependent: they span a line' : 'Both zero: they span only the origin'}
             </div>
           </PanelCard>
         )}
@@ -234,7 +239,7 @@ export default function SpanModule() {
                 P = <Recipe a={pRecipe[0]} b={pRecipe[1]} />
               </div>
             ) : (
-              <p className="text-xs" style={{ color: 'var(--color-muted)' }}>No recipe: v and w only reach a line, and P is not on it.</p>
+              <p className="text-sm" style={{ color: 'var(--color-neutral)' }}>No recipe: v and w only reach a line, and P is not on it.</p>
             )}
           </PanelCard>
         )}
@@ -246,13 +251,13 @@ export default function SpanModule() {
                 <span style={{ color: AMBER }}>u</span> = <Recipe a={uRecipe[0]} b={uRecipe[1]} />
               </div>
             ) : (
-              <p className="text-xs" style={{ color: 'var(--color-muted)' }}>v and w are dependent, so they cannot build every u.</p>
+              <p className="text-sm" style={{ color: 'var(--color-neutral)' }}>v and w are dependent, so they cannot build every u.</p>
             )}
           </PanelCard>
         )}
 
         <PanelCard title="Vectors">
-          <div className="text-xs font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
+          <div className="text-sm font-mono space-y-1" style={{ color: 'var(--color-ink)' }}>
             <div><b style={{ color: RED }}>v</b> = ({fmt(v[0])}, {fmt(v[1])})</div>
             {has('w') && <div><b style={{ color: GREEN }}>w</b> = ({fmt(w[0])}, {fmt(w[1])})</div>}
             {has('u') && <div><b style={{ color: AMBER }}>u</b> = ({fmt(u[0])}, {fmt(u[1])})</div>}
@@ -293,7 +298,7 @@ export default function SpanModule() {
           <g>
             <VectorArrow plane={plane} to={c1v} color={RED} width={2.5} dashed />
             <VectorArrow plane={plane} from={c1v} to={result} color={GREEN} width={2.5} dashed />
-            <VectorArrow plane={plane} to={result} color={PURPLE} width={4.5} label={`${fmt(c1)}v ${c2 < 0 ? '−' : '+'} ${fmt(Math.abs(c2))}w`} labelOffset={[12, -14]} />
+            <VectorArrow plane={plane} to={result} color={PURPLE} width={4.5} label={`${fmt(c1)}v ${c2 < 0 ? '−' : '+'} ${fmt(Math.abs(c2))}w`} />
           </g>
         ) : has('c1') && (
           <VectorArrow plane={plane} to={c1v} color={PURPLE} width={4.5} label={`${fmt(c1)}v`} labelOffset={[12, 16]} />

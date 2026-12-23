@@ -35,9 +35,9 @@ export function Navbar({ onOpenNotation, onOpenBridge }) {
             LinearVis
           </span>
           <span
-            className="hidden sm:inline text-xs font-medium px-2 py-0.5 rounded-full"
+            className="hidden lg:inline text-xs font-medium px-2 py-0.5 rounded-full"
             style={{
-              backgroundColor: 'oklch(52% 0.04 195)',
+              backgroundColor: 'color-mix(in oklch, var(--color-accent) 14%, transparent)',
               color: 'var(--color-accent)',
               fontFamily: 'var(--font-body)',
               letterSpacing: '0.04em',
@@ -57,8 +57,8 @@ export function Navbar({ onOpenNotation, onOpenBridge }) {
               backgroundColor: darkMode ? 'var(--color-paper-3)' : 'var(--color-paper-2)',
               color: 'var(--color-accent)',
             }}
-            aria-label="Open notation reference"
-            title="Notation Reference"
+            aria-label="Open symbols and words"
+            title="Symbols and words"
           >
             <Book size={18} strokeWidth={1.75} />
           </motion.button>
